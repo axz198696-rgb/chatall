@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
             button.setText(name);
             layout.addView(button);
         }
-
+android.util.Log.d("CHATALL", "تم إنشاء الشاشة بنجاح");
         setContentView(layout);
     }
 }
