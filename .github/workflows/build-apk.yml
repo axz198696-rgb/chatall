@@ -1,7 +1,7 @@
 
 name: Build CHATALL APK
 
-'on':
+on:
   workflow_dispatch:
   push:
     branches:
@@ -26,12 +26,11 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Check project
+        run: gradle projects
+
       - name: Build APK
-        run: run: |
-  echo "Checking Android project..."
-  gradle projects
-  gradle :app:tasks --all
-  gradle :app:assembleDebug
+        run: gradle :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
