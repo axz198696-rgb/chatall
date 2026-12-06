@@ -6,61 +6,120 @@ import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.widget.Button;
-import android.util.Log;
-import android.widget.Toast;
+import android.widget.*;
+import android.text.InputType;
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
 
-    private static final String TAG = "CHATALL";
+    LinearLayout main;
+    ArrayList<String> rooms = new ArrayList<>();
+    int gold = Color.rgb(212, 175, 55);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        rooms.add("الغرفة العامة");
+        rooms.add("غرفة الأصدقاء");
+        showHome();
+    }
 
-        try {
-            LinearLayout layout = new LinearLayout(this);
-            layout.setOrientation(LinearLayout.VERTICAL);
-            layout.setGravity(Gravity.CENTER);
-            layout.setPadding(30, 40, 30, 40);
-            layout.setBackgroundColor(Color.BLACK);
+    TextView text(String value, int size) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(gold);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(12, 18, 12, 18);
+        return t;
+    }
 
-            TextView logo = new TextView(this);
-            logo.setText("CHATALL");
-            logo.setTextSize(38);
-            logo.setTextColor(Color.rgb(212, 175, 55));
-            logo.setGravity(Gravity.CENTER);
+    Button button(String value) {
+        Button b = new Button(this);
+        b.setText(value);
+        b.setTextColor(Color.WHITE);
+        b.setBackgroundTintList(
+            android.content.res.ColorStateList.valueOf(
+                Color.rgb(65, 55, 25)
+            )
+        );
+        return b;
+    }
 
-            layout.addView(logo);
+    void setup(String title) {
+        main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.setPadding(20, 25, 20, 20);
+        main.setBackgroundColor(Color.BLACK);
+        setContentView(main);
+        main.addView(text(title, 28));
+    }
 
-            String[] names = {
-                "دخول إلى التطبيق",
-                "غرف الدردشة",
-                "الأصدقاء",
-                "الإعدادات"
-            };
+    void showHome() {
+        setup("CHATALL");
+        main.addView(text("غرف الدردشة", 22));
 
-            for (String name : names) {
-                Button button = new Button(this);
-                button.setText(name);
-                button.setTextColor(Color.WHITE);
-                button.setOnClickListener(v ->
-                    Toast.makeText(this, name, Toast.LENGTH_SHORT).show()
-                );
-                layout.addView(button);
-            }
+        Button create = button("إنشاء غرفة جديدة");
+        main.addView(create);
 
-            setContentView(layout);
+        create.setOnClickListener(v -> {
+            EditText input = new EditText(this);
+            input.setHint("اسم الغرفة");
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("إنشاء غرفة")
+                .setView(input)
+                .setPositiveButton("إنشاء", (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (!name.isEmpty()) {
+                        rooms.add(name);
+                        showHome();
+                    }
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+        });
 
-            Log.d(TAG, "CHATALL STARTED SUCCESSFULLY");
-
-        } catch (Exception e) {
-            Log.e(TAG, "STARTUP ERROR", e);
-            Toast.makeText(this,
-                "حدث خطأ أثناء تشغيل CHATALL",
-                Toast.LENGTH_LONG).show();
+        for (String room : rooms) {
+            Button b = button(room + " - دخول");
+            main.addView(b);
+            b.setOnClickListener(v -> openRoom(room));
         }
+    }
+
+    void openRoom(String room) {
+        setup(room);
+        LinearLayout messages = new LinearLayout(this);
+        messages.setOrientation(LinearLayout.VERTICAL);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(messages);
+
+        main.addView(scroll, new LinearLayout.LayoutParams(
+            -1, 0, 1
+        ));
+
+        EditText input = new EditText(this);
+        input.setHint("اكتب رسالتك...");
+        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(Color.GRAY);
+        main.addView(input);
+
+        Button send = button("إرسال");
+        main.addView(send);
+
+        send.setOnClickListener(v -> {
+            String message = input.getText().toString().trim();
+            if (!message.isEmpty()) {
+                TextView item = text("أنت: " + message, 17);
+                item.setGravity(Gravity.RIGHT);
+                messages.addView(item);
+                input.setText("");
+                scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+            }
+        });
+
+        Button back = button("العودة إلى الغرف");
+        main.addView(back);
+        back.setOnClickListener(v -> showHome());
     }
 }
