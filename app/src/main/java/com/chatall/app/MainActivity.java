@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Button;
@@ -50,13 +49,13 @@ public class MainActivity extends Activity {
                 button.setText(name);
                 button.setTextColor(Color.WHITE);
 
-                button.setOnClickListener(v ->
+                button.setOnClickListener(v -> {
                     Toast.makeText(
                         MainActivity.this,
                         name,
                         Toast.LENGTH_SHORT
-                    ).show()
-                );
+                    ).show();
+                });
 
                 layout.addView(button);
             }
@@ -76,4 +75,3 @@ public class MainActivity extends Activity {
         }
     }
 }
-
