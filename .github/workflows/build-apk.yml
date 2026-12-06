@@ -30,7 +30,7 @@ jobs:
         run: gradle projects
 
       - name: Build APK
-        run: gradle :app:assembleDebug
+        run: run: gradle :app:assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
