@@ -6,31 +6,51 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.*;
 import android.text.InputType;
-import java.util.ArrayList;
+
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FieldValue;
+
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
     LinearLayout main;
+
+    FirebaseAuth auth;
+    FirebaseFirestore db;
+
+    String username = "مستخدم CHATALL";
+
+    int gold = Color.rgb(212, 175, 55);
+
     ArrayList<String> rooms = new ArrayList<>();
     ArrayList<String> friends = new ArrayList<>();
     HashMap<String, ArrayList<String>> messages = new HashMap<>();
-
-    String username = "مستخدم CHATALL";
-    String currentRoom = "";
-    int gold = Color.rgb(212, 175, 55);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
+
+        auth = FirebaseAuth.getInstance();
+        db = FirebaseFirestore.getInstance();
+
         rooms.add("الغرفة العامة");
         rooms.add("غرفة الأصدقاء");
 
-        showHome();
+        if (auth.getCurrentUser() != null) {
+            loadProfile();
+        } else {
+            showHome();
+        }
     }
 
     TextView makeText(String value, int size) {
@@ -41,6 +61,20 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setPadding(12, 15, 12, 15);
         return t;
+    }
+
+    EditText makeInput(String hint, int type) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setTextColor(Color.WHITE);
+        e.setHintTextColor(Color.GRAY);
+        e.setInputType(type);
+        e.setSingleLine(true);
+        e.setPadding(12, 12, 12, 12);
+        e.setBackgroundTintList(
+            android.content.res.ColorStateList.valueOf(gold)
+        );
+        return e;
     }
 
     Button makeButton(String value) {
@@ -71,8 +105,13 @@ public class MainActivity extends Activity {
 
     void addButton(String title, Runnable action) {
         Button b = makeButton(title);
+
         LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(-1, -2);
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+
         p.setMargins(0, 8, 0, 8);
         main.addView(b, p);
 
@@ -81,39 +120,205 @@ public class MainActivity extends Activity {
 
     void showHome() {
         setup("CHATALL");
-        main.addView(makeText("مرحباً بك في CHATALL", 18));
 
-        addButton("دخول إلى التطبيق", () -> showLogin());
-        addButton("غرف الدردشة", () -> showRooms());
-        addButton("الأصدقاء", () -> showFriends());
-        addButton("الإعدادات", () -> showSettings());
+        main.addView(makeText("مرحباً بك في CHATALL", 20));
+
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user == null) {
+            main.addView(makeText("سجّل حسابك للبدء", 16));
+
+            addButton("إنشاء حساب جديد", () -> showRegister());
+            addButton("تسجيل الدخول", () -> showLogin());
+
+        } else {
+            main.addView(makeText("مرحباً " + username, 18));
+            main.addView(makeText("الحساب: " + user.getEmail(), 13));
+
+            addButton("غرف الدردشة", () -> showRooms());
+            addButton("الأصدقاء", () -> showFriends());
+            addButton("الإعدادات", () -> showSettings());
+            addButton("تسجيل الخروج", () -> logout());
+        }
+    }
+
+    void showRegister() {
+        setup("إنشاء حساب جديد");
+
+        EditText name = makeInput(
+            "الاسم",
+            InputType.TYPE_CLASS_TEXT
+        );
+
+        EditText email = makeInput(
+            "البريد الإلكتروني",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        );
+
+        EditText password = makeInput(
+            "كلمة المرور - 6 أحرف على الأقل",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
+        );
+
+        main.addView(name);
+        main.addView(email);
+        main.addView(password);
+
+        addButton("إنشاء الحساب", () -> {
+
+            String n = name.getText().toString().trim();
+            String e = email.getText().toString().trim();
+            String p = password.getText().toString();
+
+            if (n.isEmpty() || e.isEmpty() || p.isEmpty()) {
+                toast("يرجى تعبئة جميع البيانات");
+                return;
+            }
+
+            if (p.length() < 6) {
+                toast("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+                return;
+            }
+
+            auth.createUserWithEmailAndPassword(e, p)
+                .addOnCompleteListener(task -> {
+
+                    if (task.isSuccessful()) {
+
+                        FirebaseUser user = auth.getCurrentUser();
+
+                        if (user == null) {
+                            toast("تعذر إنشاء الحساب");
+                            return;
+                        }
+
+                        username = n;
+
+                        Map<String, Object> profile = new HashMap<>();
+                        profile.put("uid", user.getUid());
+                        profile.put("name", n);
+                        profile.put("email", e);
+                        profile.put("createdAt",
+                            FieldValue.serverTimestamp());
+
+                        db.collection("users")
+                            .document(user.getUid())
+                            .set(profile)
+                            .addOnSuccessListener(result -> {
+                                toast("تم إنشاء حسابك بنجاح");
+                                showHome();
+                            })
+                            .addOnFailureListener(error -> {
+                                toast("تم إنشاء الحساب، لكن تعذر حفظ الملف الشخصي: "
+                                    + error.getMessage());
+                            });
+
+                    } else {
+                        toast("فشل إنشاء الحساب: "
+                            + task.getException().getMessage());
+                    }
+                });
+        });
+
+        addButton("لدي حساب بالفعل", () -> showLogin());
+        addButton("رجوع", () -> showHome());
     }
 
     void showLogin() {
         setup("تسجيل الدخول");
 
-        EditText name = new EditText(this);
-        name.setSingleLine(true);
-        name.setHint("اكتب اسم المستخدم");
-        name.setTextColor(Color.WHITE);
-        name.setHintTextColor(Color.GRAY);
-        main.addView(name);
+        EditText email = makeInput(
+            "البريد الإلكتروني",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        );
 
-        addButton("حفظ الاسم", () -> {
-            String value = name.getText().toString().trim();
-            if (!value.isEmpty()) {
-                username = value;
-                showHome();
-                Toast.makeText(this, "تم حفظ الاسم", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(this, "اكتب اسمك أولاً", Toast.LENGTH_SHORT).show();
+        EditText password = makeInput(
+            "كلمة المرور",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
+        );
+
+        main.addView(email);
+        main.addView(password);
+
+        addButton("دخول", () -> {
+
+            String e = email.getText().toString().trim();
+            String p = password.getText().toString();
+
+            if (e.isEmpty() || p.isEmpty()) {
+                toast("اكتب البريد وكلمة المرور");
+                return;
             }
+
+            auth.signInWithEmailAndPassword(e, p)
+                .addOnCompleteListener(task -> {
+
+                    if (task.isSuccessful()) {
+                        toast("تم تسجيل الدخول");
+                        loadProfile();
+                    } else {
+                        toast("تعذر تسجيل الدخول: "
+                            + task.getException().getMessage());
+                    }
+                });
         });
 
+        addButton("إنشاء حساب جديد", () -> showRegister());
         addButton("رجوع", () -> showHome());
     }
 
+    void loadProfile() {
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user == null) {
+            showHome();
+            return;
+        }
+
+        db.collection("users")
+            .document(user.getUid())
+            .get()
+            .addOnSuccessListener(document -> {
+
+                if (document.exists()) {
+                    String savedName = document.getString("name");
+
+                    if (savedName != null) {
+                        username = savedName;
+                    }
+                }
+
+                showHome();
+            })
+            .addOnFailureListener(error -> {
+                toast("تعذر تحميل بيانات الحساب");
+                showHome();
+            });
+    }
+
+    void logout() {
+        auth.signOut();
+        username = "مستخدم CHATALL";
+        toast("تم تسجيل الخروج");
+        showHome();
+    }
+
+    boolean checkLogin() {
+        if (auth.getCurrentUser() == null) {
+            toast("يجب تسجيل الدخول أولاً");
+            showHome();
+            return false;
+        }
+        return true;
+    }
+
     void showRooms() {
+        if (!checkLogin()) return;
+
         setup("غرف الدردشة");
 
         addButton("إنشاء غرفة جديدة", () -> createRoom());
@@ -133,15 +338,14 @@ public class MainActivity extends Activity {
             .setTitle("إنشاء غرفة جديدة")
             .setView(input)
             .setPositiveButton("إنشاء", (dialog, which) -> {
+
                 String name = input.getText().toString().trim();
 
-                if (!name.isEmpty()) {
-                    if (!rooms.contains(name)) {
-                        rooms.add(name);
-                        messages.put(name, new ArrayList<>());
-                    }
+                if (!name.isEmpty() && !rooms.contains(name)) {
+                    rooms.add(name);
+                    messages.put(name, new ArrayList<>());
                     showRooms();
-                    Toast.makeText(this, "تم إنشاء الغرفة", Toast.LENGTH_SHORT).show();
+                    toast("تم إنشاء الغرفة");
                 }
             })
             .setNegativeButton("إلغاء", null)
@@ -149,7 +353,7 @@ public class MainActivity extends Activity {
     }
 
     void openRoom(String room) {
-        currentRoom = room;
+        if (!checkLogin()) return;
 
         if (!messages.containsKey(room)) {
             messages.put(room, new ArrayList<>());
@@ -165,19 +369,24 @@ public class MainActivity extends Activity {
             conversation.append(message + "\n\n");
         }
 
-        EditText input = new EditText(this);
-        input.setHint("اكتب رسالتك هنا...");
-        input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.GRAY);
+        EditText input = makeInput(
+            "اكتب رسالتك هنا...",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        );
+
         main.addView(input);
 
         addButton("إرسال الرسالة", () -> {
+
             String value = input.getText().toString().trim();
 
             if (!value.isEmpty()) {
                 String message = username + ": " + value;
                 messages.get(room).add(message);
                 openRoom(room);
+            } else {
+                toast("اكتب رسالة أولاً");
             }
         });
 
@@ -185,9 +394,12 @@ public class MainActivity extends Activity {
     }
 
     void showFriends() {
+        if (!checkLogin()) return;
+
         setup("الأصدقاء");
 
         addButton("إضافة صديق", () -> {
+
             EditText input = new EditText(this);
             input.setHint("اسم الصديق");
 
@@ -195,7 +407,9 @@ public class MainActivity extends Activity {
                 .setTitle("إضافة صديق")
                 .setView(input)
                 .setPositiveButton("إضافة", (dialog, which) -> {
+
                     String name = input.getText().toString().trim();
+
                     if (!name.isEmpty()) {
                         friends.add(name);
                         showFriends();
@@ -217,12 +431,22 @@ public class MainActivity extends Activity {
     }
 
     void showSettings() {
+        if (!checkLogin()) return;
+
         setup("الإعدادات");
 
         main.addView(makeText("اسم المستخدم: " + username, 18));
 
-        addButton("تغيير اسم المستخدم", () -> showLogin());
+        addButton("تسجيل الخروج", () -> logout());
         addButton("رجوع للرئيسية", () -> showHome());
+    }
+
+    void toast(String message) {
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_LONG
+        ).show();
     }
 
     @Override
