@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "352511493056",
+    "project_id": "chatall-4c634",
+    "storage_bucket": "chatall-4c634.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:352511493056:android:c931efd53d556cb0497e25",
+        "android_client_info": {
+          "package_name": "com.chatall.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA4BM4ajqWTZcgPNpn9VU29bk0AbPUHLFI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
