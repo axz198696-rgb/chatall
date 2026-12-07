@@ -11,8 +11,7 @@ import android.text.InputType;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.*;
 
 import java.util.HashMap;
 import java.util.ArrayList;
@@ -21,17 +20,21 @@ import java.util.Map;
 public class MainActivity extends Activity {
 
     LinearLayout main;
+    LinearLayout roomsContainer;
 
     FirebaseAuth auth;
     FirebaseFirestore db;
 
+    ListenerRegistration roomListener;
+    ListenerRegistration messagesListener;
+
     String username = "مستخدم CHATALL";
+    String currentRoomId = "";
+    String currentRoomName = "";
 
     int gold = Color.rgb(212, 175, 55);
 
-    ArrayList<String> rooms = new ArrayList<>();
     ArrayList<String> friends = new ArrayList<>();
-    HashMap<String, ArrayList<String>> messages = new HashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,13 +46,22 @@ public class MainActivity extends Activity {
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
 
-        rooms.add("الغرفة العامة");
-        rooms.add("غرفة الأصدقاء");
-
         if (auth.getCurrentUser() != null) {
             loadProfile();
         } else {
             showHome();
+        }
+    }
+
+    void removeListeners() {
+        if (roomListener != null) {
+            roomListener.remove();
+            roomListener = null;
+        }
+
+        if (messagesListener != null) {
+            messagesListener.remove();
+            messagesListener = null;
         }
     }
 
@@ -91,6 +103,8 @@ public class MainActivity extends Activity {
     }
 
     void setup(String title) {
+        removeListeners();
+
         main = new LinearLayout(this);
         main.setOrientation(LinearLayout.VERTICAL);
         main.setPadding(20, 20, 20, 20);
@@ -104,6 +118,14 @@ public class MainActivity extends Activity {
     }
 
     void addButton(String title, Runnable action) {
+        addButtonTo(main, title, action);
+    }
+
+    void addButtonTo(
+        LinearLayout parent,
+        String title,
+        Runnable action
+    ) {
         Button b = makeButton(title);
 
         LinearLayout.LayoutParams p =
@@ -113,7 +135,7 @@ public class MainActivity extends Activity {
             );
 
         p.setMargins(0, 8, 0, 8);
-        main.addView(b, p);
+        parent.addView(b, p);
 
         b.setOnClickListener(v -> action.run());
     }
@@ -135,7 +157,7 @@ public class MainActivity extends Activity {
             main.addView(makeText("مرحباً " + username, 18));
             main.addView(makeText("الحساب: " + user.getEmail(), 13));
 
-            addButton("غرف الدردشة", () -> showRooms());
+            addButton("غرف الدردشة العامة", () -> showRooms());
             addButton("الأصدقاء", () -> showFriends());
             addButton("الإعدادات", () -> showSettings());
             addButton("تسجيل الخروج", () -> logout());
@@ -207,11 +229,11 @@ public class MainActivity extends Activity {
                             .document(user.getUid())
                             .set(profile)
                             .addOnSuccessListener(result -> {
-                                toast("تم إنشاء حسابك بنجاح");
+                                toast("تم إنشاء الحساب بنجاح");
                                 showHome();
                             })
                             .addOnFailureListener(error -> {
-                                toast("تم إنشاء الحساب، لكن تعذر حفظ الملف الشخصي: "
+                                toast("تعذر حفظ الملف الشخصي: "
                                     + error.getMessage());
                             });
 
@@ -301,6 +323,7 @@ public class MainActivity extends Activity {
     }
 
     void logout() {
+        removeListeners();
         auth.signOut();
         username = "مستخدم CHATALL";
         toast("تم تسجيل الخروج");
@@ -316,58 +339,122 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    // عرض الغرف العامة من Firestore
+
     void showRooms() {
         if (!checkLogin()) return;
 
-        setup("غرف الدردشة");
+        setup("غرف الدردشة العامة");
 
         addButton("إنشاء غرفة جديدة", () -> createRoom());
 
-        for (String room : new ArrayList<>(rooms)) {
-            addButton(room + " - دخول", () -> openRoom(room));
-        }
+        roomsContainer = new LinearLayout(this);
+        roomsContainer.setOrientation(LinearLayout.VERTICAL);
+        main.addView(roomsContainer);
 
         addButton("رجوع للرئيسية", () -> showHome());
+
+        roomListener = db.collection("rooms")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener((snapshot, error) -> {
+
+                if (error != null) {
+                    toast("تعذر تحميل الغرف: " + error.getMessage());
+                    return;
+                }
+
+                roomsContainer.removeAllViews();
+
+                if (snapshot == null || snapshot.isEmpty()) {
+                    roomsContainer.addView(
+                        makeText("لا توجد غرف حالياً، أنشئ أول غرفة", 17)
+                    );
+                    return;
+                }
+
+                for (DocumentSnapshot document : snapshot.getDocuments()) {
+
+                    String roomId = document.getId();
+                    String roomName = document.getString("name");
+
+                    if (roomName == null) continue;
+
+                    addButtonTo(
+                        roomsContainer,
+                        roomName + " - دخول",
+                        () -> openRoom(roomId, roomName)
+                    );
+                }
+            });
     }
 
+    // إنشاء غرفة مشتركة على الإنترنت
+
     void createRoom() {
-        EditText input = new EditText(this);
-        input.setHint("اسم الغرفة");
+        if (!checkLogin()) return;
+
+        EditText input = makeInput(
+            "اسم الغرفة",
+            InputType.TYPE_CLASS_TEXT
+        );
 
         new AlertDialog.Builder(this)
-            .setTitle("إنشاء غرفة جديدة")
+            .setTitle("إنشاء غرفة عامة")
             .setView(input)
             .setPositiveButton("إنشاء", (dialog, which) -> {
 
                 String name = input.getText().toString().trim();
 
-                if (!name.isEmpty() && !rooms.contains(name)) {
-                    rooms.add(name);
-                    messages.put(name, new ArrayList<>());
-                    showRooms();
-                    toast("تم إنشاء الغرفة");
+                if (name.isEmpty()) {
+                    toast("اكتب اسم الغرفة");
+                    return;
                 }
+
+                if (name.length() > 40) {
+                    toast("اسم الغرفة طويل جداً");
+                    return;
+                }
+
+                FirebaseUser user = auth.getCurrentUser();
+
+                if (user == null) return;
+
+                Map<String, Object> room = new HashMap<>();
+
+                room.put("name", name);
+                room.put("createdBy", user.getUid());
+                room.put("createdAt",
+                    FieldValue.serverTimestamp());
+
+                db.collection("rooms")
+                    .add(room)
+                    .addOnSuccessListener(reference -> {
+                        toast("تم إنشاء الغرفة على الإنترنت");
+                    })
+                    .addOnFailureListener(error -> {
+                        toast("تعذر إنشاء الغرفة: "
+                            + error.getMessage());
+                    });
             })
             .setNegativeButton("إلغاء", null)
             .show();
     }
 
-    void openRoom(String room) {
+    // فتح غرفة والاستماع إلى الرسائل مباشرة
+
+    void openRoom(String roomId, String roomName) {
         if (!checkLogin()) return;
 
-        if (!messages.containsKey(room)) {
-            messages.put(room, new ArrayList<>());
-        }
+        currentRoomId = roomId;
+        currentRoomName = roomName;
 
-        setup(room);
+        setup(roomName);
 
-        TextView conversation = makeText("", 17);
+        TextView conversation = makeText("", 16);
         conversation.setGravity(Gravity.RIGHT);
-        main.addView(conversation);
+        conversation.setTextColor(Color.WHITE);
 
-        for (String message : messages.get(room)) {
-            conversation.append(message + "\n\n");
-        }
+        main.addView(conversation);
 
         EditText input = makeInput(
             "اكتب رسالتك هنا...",
@@ -381,16 +468,100 @@ public class MainActivity extends Activity {
 
             String value = input.getText().toString().trim();
 
-            if (!value.isEmpty()) {
-                String message = username + ": " + value;
-                messages.get(room).add(message);
-                openRoom(room);
-            } else {
-                toast("اكتب رسالة أولاً");
+            FirebaseUser user = auth.getCurrentUser();
+
+            if (user == null) {
+                toast("يجب تسجيل الدخول");
+                return;
             }
+
+            if (value.isEmpty()) {
+                toast("اكتب رسالة أولاً");
+                return;
+            }
+
+            if (value.length() > 2000) {
+                toast("الرسالة طويلة جداً");
+                return;
+            }
+
+            Map<String, Object> message = new HashMap<>();
+
+            message.put("text", value);
+            message.put("senderUid", user.getUid());
+            message.put("senderName", username);
+            message.put("createdAt",
+                FieldValue.serverTimestamp());
+
+            db.collection("rooms")
+                .document(roomId)
+                .collection("messages")
+                .add(message)
+                .addOnSuccessListener(reference -> {
+                    input.setText("");
+                })
+                .addOnFailureListener(error -> {
+                    toast("تعذر إرسال الرسالة: "
+                        + error.getMessage());
+                });
         });
 
+        addButton("BOOST للغرفة", () -> showBoostInfo());
+
         addButton("العودة إلى الغرف", () -> showRooms());
+
+        messagesListener = db.collection("rooms")
+            .document(roomId)
+            .collection("messages")
+            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .addSnapshotListener((snapshot, error) -> {
+
+                if (error != null) {
+                    toast("تعذر تحميل الرسائل: " + error.getMessage());
+                    return;
+                }
+
+                if (snapshot == null) return;
+
+                StringBuilder result = new StringBuilder();
+
+                for (DocumentSnapshot document :
+                    snapshot.getDocuments()) {
+
+                    String sender = document.getString("senderName");
+                    String text = document.getString("text");
+
+                    if (sender == null) sender = "مستخدم";
+                    if (text == null) text = "";
+
+                    result.append(sender)
+                        .append(":\n")
+                        .append(text)
+                        .append("\n\n");
+                }
+
+                if (result.length() == 0) {
+                    result.append("مرحباً بك في الغرفة، ابدأ المحادثة!");
+                }
+
+                conversation.setText(result.toString());
+            });
+    }
+
+    // واجهة BOOST المبدئية
+
+    void showBoostInfo() {
+        new AlertDialog.Builder(this)
+            .setTitle("CHATALL BOOST")
+            .setMessage(
+                "نظام BOOST قيد التجهيز.\n\n" +
+                "سيتيح لك دعم الغرف ورفع ترتيبها " +
+                "باستخدام النقاط المجانية أو النقاط الإضافية.\n\n" +
+                "سيتم تفعيل الرصيد والعمليات بعد تجهيز " +
+                "نظام الحماية الخاص بالنقاط."
+            )
+            .setPositiveButton("حسناً", null)
+            .show();
     }
 
     void showFriends() {
@@ -400,8 +571,10 @@ public class MainActivity extends Activity {
 
         addButton("إضافة صديق", () -> {
 
-            EditText input = new EditText(this);
-            input.setHint("اسم الصديق");
+            EditText input = makeInput(
+                "اسم الصديق",
+                InputType.TYPE_CLASS_TEXT
+            );
 
             new AlertDialog.Builder(this)
                 .setTitle("إضافة صديق")
@@ -447,6 +620,12 @@ public class MainActivity extends Activity {
             message,
             Toast.LENGTH_LONG
         ).show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        removeListeners();
+        super.onDestroy();
     }
 
     @Override
