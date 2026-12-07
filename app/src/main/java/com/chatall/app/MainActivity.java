@@ -312,9 +312,12 @@ public class MainActivity extends Activity {
                     String name = doc.getString("name");
                     if(name == null) name = "غرفة";
 
-                    content.addView(button(
-                        "◉  "+name,
-                        () -> openRoom(id,name)));
+                   final String roomTitle = name;
+
+content.addView(button(
+        "◉  " + roomTitle,
+        () -> openRoom(id, roomTitle)
+));
                 }
             });
 
