@@ -339,8 +339,6 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    // عرض الغرف العامة من Firestore
-
     void showRooms() {
         if (!checkLogin()) return;
 
@@ -388,8 +386,6 @@ public class MainActivity extends Activity {
             });
     }
 
-    // إنشاء غرفة مشتركة على الإنترنت
-
     void createRoom() {
         if (!checkLogin()) return;
 
@@ -417,7 +413,10 @@ public class MainActivity extends Activity {
 
                 FirebaseUser user = auth.getCurrentUser();
 
-                if (user == null) return;
+                if (user == null) {
+                    toast("يجب تسجيل الدخول أولاً");
+                    return;
+                }
 
                 Map<String, Object> room = new HashMap<>();
 
@@ -429,18 +428,17 @@ public class MainActivity extends Activity {
                 db.collection("rooms")
                     .add(room)
                     .addOnSuccessListener(reference -> {
-                        toast("تم إنشاء الغرفة على الإنترنت");
+                        toast("تم الحفظ. رقم الغرفة: "
+                            + reference.getId());
                     })
                     .addOnFailureListener(error -> {
-                        toast("تعذر إنشاء الغرفة: "
+                        toast("فشل الحفظ: "
                             + error.getMessage());
                     });
             })
             .setNegativeButton("إلغاء", null)
             .show();
     }
-
-    // فتح غرفة والاستماع إلى الرسائل مباشرة
 
     void openRoom(String roomId, String roomName) {
         if (!checkLogin()) return;
@@ -547,8 +545,6 @@ public class MainActivity extends Activity {
                 conversation.setText(result.toString());
             });
     }
-
-    // واجهة BOOST المبدئية
 
     void showBoostInfo() {
         new AlertDialog.Builder(this)
