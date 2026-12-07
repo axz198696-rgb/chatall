@@ -8,26 +8,31 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.*;
-import java.util.ArrayList;
+import android.view.View;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.*;
 import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
-    LinearLayout main, content, bottom;
-    ArrayList<String> rooms = new ArrayList<>();
-    ArrayList<String> friends = new ArrayList<>();
-    HashMap<String, ArrayList<String>> messages = new HashMap<>();
+    FirebaseAuth auth;
+    FirebaseFirestore db;
 
+    LinearLayout root, content;
     String username = "مستخدم CHATALL";
-    String currentTab = "الأصدقاء";
+    String currentRoomId = "";
 
-    int black = Color.rgb(14, 14, 16);
-    int card = Color.rgb(31, 31, 34);
-    int gold = Color.rgb(212, 175, 55);
+    int black = Color.rgb(12,12,14);
+    int card = Color.rgb(29,29,33);
+    int gold = Color.rgb(212,175,55);
     int white = Color.WHITE;
-    int gray = Color.rgb(160, 160, 160);
+    int gray = Color.LTGRAY;
+
+    ListenerRegistration roomListener;
+    ListenerRegistration messageListener;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,21 +41,18 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(black);
         getWindow().setNavigationBarColor(black);
 
-        rooms.add("الغرفة العامة");
-        rooms.add("غرفة الأصدقاء");
+        auth = FirebaseAuth.getInstance();
+        db = FirebaseFirestore.getInstance();
 
-        friends.add("SHBOT");
-        friends.add("القلب لا يرحم ❤️");
-        friends.add("MERCHANTS");
-        friends.add("BAWA");
-        friends.add("ALQOPTAN");
-
-        showApp("الأصدقاء");
+        if (auth.getCurrentUser() == null) {
+            showWelcome();
+        } else {
+            loadProfile();
+        }
     }
 
-    int dp(float value) {
-        return (int)(value * getResources()
-            .getDisplayMetrics().density);
+    int dp(int n) {
+        return (int)(n * getResources().getDisplayMetrics().density);
     }
 
     GradientDrawable shape(int color, int radius) {
@@ -60,324 +62,47 @@ public class MainActivity extends Activity {
         return d;
     }
 
-    TextView text(String value, int size, int color) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(8), dp(8), dp(8), dp(8));
-        return t;
-    }
-
-    TextView title(String value, int size) {
-        TextView t = text(value, size, gold);
-        t.setTypeface(null, Typeface.BOLD);
-        return t;
-    }
-
     LinearLayout vertical() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         return l;
     }
 
-    LinearLayout horizontal() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        return l;
+    TextView text(String value, int size, int color) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(8),dp(8),dp(8),dp(8));
+        return t;
     }
 
-    void showApp(String tab) {
-        currentTab = tab;
+    TextView heading(String value) {
+        TextView t = text(value,25,gold);
+        t.setTypeface(null,Typeface.BOLD);
+        return t;
+    }
 
-        main = vertical();
-        main.setBackgroundColor(black);
-
-        LinearLayout header = horizontal();
-        header.setPadding(dp(12), dp(12), dp(12), dp(12));
-
-        TextView menu = text("⋮", 27, gold);
-        header.addView(menu);
-
-        TextView logo = title("CHATALL", 25);
-        logo.setGravity(Gravity.CENTER);
-        header.addView(logo,
-            new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView notification = text("♧", 27, gold);
-        header.addView(notification);
-
-        TextView profile = text("♙", 27, gold);
-        header.addView(profile);
-
-        main.addView(header);
-
-        ScrollView scroll = new ScrollView(this);
-        content = vertical();
-        content.setPadding(dp(12), dp(5), dp(12), dp(12));
-
-        scroll.addView(content);
-
-        main.addView(scroll,
-            new LinearLayout.LayoutParams(0, 0, 1));
-
-        bottom = horizontal();
-        bottom.setBackgroundColor(Color.rgb(23, 23, 26));
-        bottom.setPadding(0, dp(8), 0, dp(8));
-
-        addNav("▣", "المتجر");
-        addNav("♙", "الأصدقاء");
-        addNav("▤", "الدردشات");
-        addNav("●", "الغرف");
-
-        main.addView(bottom);
-
-        setContentView(main);
-
-        if (tab.equals("الأصدقاء")) {
-            showFriends();
-        } else if (tab.equals("الغرف")) {
-            showRooms();
-        } else if (tab.equals("الدردشات")) {
-            showChats();
-        } else {
-            showStore();
+    EditText field(String hint, boolean password) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setTextColor(white);
+        e.setHintTextColor(gray);
+        e.setSingleLine(true);
+        e.setPadding(dp(15),dp(10),dp(15),dp(10));
+        e.setBackground(shape(card,15));
+        if(password) {
+            e.setInputType(129);
         }
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(0,dp(7),0,dp(7));
+        e.setLayoutParams(p);
+        return e;
     }
 
-    void addNav(String icon, String name) {
-        LinearLayout item = vertical();
-        item.setGravity(Gravity.CENTER);
-
-        int color = currentTab.equals(name) ? gold : gray;
-
-        TextView symbol = text(icon, 25, color);
-        TextView label = text(name, 12, color);
-
-        item.addView(symbol);
-        item.addView(label);
-
-        bottom.addView(item,
-            new LinearLayout.LayoutParams(0, -2, 1));
-
-        item.setOnClickListener(v -> showApp(name));
-    }
-
-    void sectionTitle(String value) {
-        TextView t = title(value, 24);
-        t.setGravity(Gravity.RIGHT);
-        t.setPadding(0, dp(10), dp(8), dp(15));
-        content.addView(t);
-    }
-
-    void addCard(String avatar, String name,
-                 String description, Runnable action) {
-
-        LinearLayout row = horizontal();
-        row.setBackground(shape(card, 20));
-        row.setPadding(dp(12), dp(12), dp(12), dp(12));
-
-        LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(-1, dp(88));
-
-        params.setMargins(0, 0, 0, dp(10));
-
-        TextView image = text(avatar, 22, black);
-        image.setTypeface(null, Typeface.BOLD);
-        image.setBackground(shape(gold, 100));
-
-        row.addView(image,
-            new LinearLayout.LayoutParams(dp(58), dp(58)));
-
-        LinearLayout info = vertical();
-        info.setGravity(Gravity.CENTER_VERTICAL);
-        info.setPadding(dp(12), 0, dp(8), 0);
-
-        TextView n = text(name, 17, white);
-        n.setGravity(Gravity.RIGHT);
-        n.setTypeface(null, Typeface.BOLD);
-
-        TextView d = text(description, 13, gray);
-        d.setGravity(Gravity.RIGHT);
-
-        info.addView(n);
-        info.addView(d);
-
-        row.addView(info,
-            new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView arrow = text("‹", 27, gold);
-        row.addView(arrow);
-
-        row.setOnClickListener(v -> action.run());
-
-        content.addView(row, params);
-    }
-
-    void showFriends() {
-        sectionTitle("الأصدقاء");
-
-        EditText search = new EditText(this);
-        search.setSingleLine(true);
-        search.setHint("ابحث عن صديق...");
-        search.setHintTextColor(gray);
-        search.setTextColor(white);
-        search.setPadding(dp(15), dp(8), dp(15), dp(8));
-        search.setBackground(shape(card, 18));
-        content.addView(search);
-
-        Button add = makeButton("+ إضافة صديق");
-        content.addView(add);
-
-        add.setOnClickListener(v -> addFriend());
-
-        for (String friend : new ArrayList<>(friends)) {
-            addCard(
-                friend.substring(0, 1),
-                friend,
-                "اضغط لفتح المحادثة",
-                () -> openChat(friend)
-            );
-        }
-    }
-
-    void addFriend() {
-        EditText input = new EditText(this);
-        input.setHint("اسم الصديق");
-        input.setTextColor(white);
-
-        new AlertDialog.Builder(this)
-            .setTitle("إضافة صديق")
-            .setView(input)
-            .setPositiveButton("إضافة", (d, w) -> {
-                String name = input.getText().toString().trim();
-                if (!name.isEmpty()) {
-                    friends.add(name);
-                    showApp("الأصدقاء");
-                }
-            })
-            .setNegativeButton("إلغاء", null)
-            .show();
-    }
-
-    void showRooms() {
-        sectionTitle("غرف الدردشة");
-
-        Button create = makeButton("+ إنشاء غرفة جديدة");
-        content.addView(create);
-        create.setOnClickListener(v -> createRoom());
-
-        for (String room : new ArrayList<>(rooms)) {
-            addCard("◉", room, "اضغط للدخول إلى الغرفة",
-                () -> openRoom(room));
-        }
-    }
-
-    void createRoom() {
-        EditText input = new EditText(this);
-        input.setHint("اسم الغرفة");
-        input.setTextColor(Color.BLACK);
-
-        new AlertDialog.Builder(this)
-            .setTitle("إنشاء غرفة")
-            .setView(input)
-            .setPositiveButton("إنشاء", (d, w) -> {
-                String name = input.getText().toString().trim();
-
-                if (!name.isEmpty() && !rooms.contains(name)) {
-                    rooms.add(name);
-                    messages.put(name, new ArrayList<>());
-                    showApp("الغرف");
-                }
-            })
-            .setNegativeButton("إلغاء", null)
-            .show();
-    }
-
-    void openRoom(String room) {
-        openConversation(room);
-    }
-
-    void openChat(String friend) {
-        openConversation(friend);
-    }
-
-    void openConversation(String name) {
-        content.removeAllViews();
-        sectionTitle(name);
-
-        if (!messages.containsKey(name)) {
-            messages.put(name, new ArrayList<>());
-        }
-
-        TextView conversation = text("", 16, white);
-        conversation.setGravity(Gravity.RIGHT);
-        conversation.setPadding(dp(12), dp(15), dp(12), dp(15));
-        content.addView(conversation);
-
-        for (String message : messages.get(name)) {
-            conversation.append(message + "\n\n");
-        }
-
-        EditText input = new EditText(this);
-        input.setHint("اكتب رسالتك...");
-        input.setTextColor(white);
-        input.setHintTextColor(gray);
-        content.addView(input);
-
-        Button send = makeButton("إرسال الرسالة");
-        content.addView(send);
-
-        send.setOnClickListener(v -> {
-            String value = input.getText().toString().trim();
-
-            if (!value.isEmpty()) {
-                messages.get(name).add(username + ": " + value);
-                openConversation(name);
-            }
-        });
-
-        Button back = makeButton("رجوع");
-        content.addView(back);
-
-        back.setOnClickListener(v -> {
-            showApp(rooms.contains(name) ? "الغرف" : "الأصدقاء");
-        });
-    }
-
-    void showChats() {
-        sectionTitle("الدردشات");
-
-        if (friends.isEmpty()) {
-            content.addView(text(
-                "لا توجد محادثات حتى الآن", 17, gray));
-        }
-
-        for (String friend : friends) {
-            addCard("✉", friend, "افتح المحادثة",
-                () -> openChat(friend));
-        }
-    }
-
-    void showStore() {
-        sectionTitle("المتجر");
-
-        addCard("★", "متجر CHATALL",
-            "مرحباً بك في متجر التطبيق",
-            () -> Toast.makeText(this,
-                "المتجر قيد التطوير",
-                Toast.LENGTH_SHORT).show());
-
-        addCard("♛", "العضوية الذهبية",
-            "قريباً المزيد من المميزات",
-            () -> Toast.makeText(this,
-                "قريباً",
-                Toast.LENGTH_SHORT).show());
-    }
-
-    Button makeButton(String value) {
+    Button button(String value, Runnable action) {
         Button b = new Button(this);
         b.setText(value);
         b.setTextColor(gold);
@@ -386,14 +111,373 @@ public class MainActivity extends Activity {
         b.setBackgroundTintList(
             android.content.res.ColorStateList.valueOf(card));
         LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(0, dp(8), 0, dp(8));
-        b.setPadding(dp(8), dp(8), dp(8), dp(8));
+            new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(0,dp(6),0,dp(6));
+        b.setLayoutParams(p);
+        b.setOnClickListener(v -> action.run());
         return b;
+    }
+
+    void base(String title) {
+        root = vertical();
+        root.setBackgroundColor(black);
+        root.setPadding(dp(18),dp(15),dp(18),dp(15));
+
+        TextView logo = heading("CHATALL");
+        root.addView(logo);
+
+        TextView line = text(title,19,white);
+        root.addView(line);
+
+        ScrollView scroll = new ScrollView(this);
+        content = vertical();
+        content.setPadding(0,dp(10),0,dp(20));
+        scroll.addView(content);
+
+        root.addView(scroll,
+            new LinearLayout.LayoutParams(-1,0,1));
+
+        setContentView(root);
+    }
+
+    void showWelcome() {
+        base("مرحباً بك في عالم الدردشة");
+
+        content.addView(text(
+            "تواصل مع أصدقائك في CHATALL",
+            17,gray));
+
+        content.addView(button("إنشاء حساب جديد",
+            () -> showRegister()));
+
+        content.addView(button("تسجيل الدخول",
+            () -> showLogin()));
+    }
+
+    void showRegister() {
+        base("إنشاء حساب جديد");
+
+        EditText name = field("اسم المستخدم",false);
+        EditText email = field("البريد الإلكتروني",false);
+        email.setInputType(33);
+        EditText pass = field("كلمة المرور",true);
+
+        content.addView(name);
+        content.addView(email);
+        content.addView(pass);
+
+        content.addView(button("إنشاء الحساب",() -> {
+            String n = name.getText().toString().trim();
+            String e = email.getText().toString().trim();
+            String p = pass.getText().toString();
+
+            if(n.isEmpty() || e.isEmpty() || p.length()<6) {
+                toast("أدخل البيانات بشكل صحيح، وكلمة المرور 6 أحرف على الأقل");
+                return;
+            }
+
+            auth.createUserWithEmailAndPassword(e,p)
+                .addOnSuccessListener(result -> {
+                    FirebaseUser user = auth.getCurrentUser();
+                    if(user == null) return;
+
+                    Map<String,Object> data = new HashMap<>();
+                    data.put("uid",user.getUid());
+                    data.put("name",n);
+                    data.put("email",e);
+                    data.put("createdAt",FieldValue.serverTimestamp());
+
+                    db.collection("users")
+                        .document(user.getUid())
+                        .set(data)
+                        .addOnSuccessListener(v -> {
+                            username = n;
+                            showHome();
+                        })
+                        .addOnFailureListener(err ->
+                            toast("تعذر حفظ بيانات الحساب: "+err.getMessage()));
+                })
+                .addOnFailureListener(err ->
+                    toast("فشل إنشاء الحساب: "+err.getMessage()));
+        }));
+
+        content.addView(button("رجوع",() -> showWelcome()));
+    }
+
+    void showLogin() {
+        base("تسجيل الدخول");
+
+        EditText email = field("البريد الإلكتروني",false);
+        email.setInputType(33);
+        EditText pass = field("كلمة المرور",true);
+
+        content.addView(email);
+        content.addView(pass);
+
+        content.addView(button("دخول",() -> {
+            String e = email.getText().toString().trim();
+            String p = pass.getText().toString();
+
+            if(e.isEmpty() || p.isEmpty()) {
+                toast("أدخل البريد وكلمة المرور");
+                return;
+            }
+
+            auth.signInWithEmailAndPassword(e,p)
+                .addOnSuccessListener(result -> loadProfile())
+                .addOnFailureListener(err ->
+                    toast("بيانات الدخول غير صحيحة أو حدث خطأ"));
+        }));
+
+        content.addView(button("رجوع",() -> showWelcome()));
+    }
+
+    void loadProfile() {
+        FirebaseUser user = auth.getCurrentUser();
+
+        if(user == null) {
+            showWelcome();
+            return;
+        }
+
+        db.collection("users").document(user.getUid())
+            .get()
+            .addOnSuccessListener(doc -> {
+                if(doc.exists() && doc.getString("name") != null) {
+                    username = doc.getString("name");
+                } else {
+                    username = user.getEmail();
+                }
+                showHome();
+            })
+            .addOnFailureListener(e -> {
+                username = user.getEmail();
+                showHome();
+            });
+    }
+
+    void showHome() {
+        if(auth.getCurrentUser()==null) {
+            showWelcome();
+            return;
+        }
+
+        base("الرئيسية");
+
+        content.addView(text(
+            "أهلاً بك يا "+username,20,gold));
+
+        content.addView(text(
+            "مرحباً بك في مجتمع CHATALL",
+            15,gray));
+
+        content.addView(button("غرف الدردشة العامة",
+            () -> showRooms()));
+
+        content.addView(button("الأصدقاء",
+            () -> showFriends()));
+
+        content.addView(button("الملف الشخصي والإعدادات",
+            () -> showSettings()));
+
+        content.addView(button("تسجيل الخروج",
+            () -> logout()));
+    }
+
+    void showRooms() {
+        base("غرف الدردشة");
+
+        content.addView(button("+ إنشاء غرفة جديدة",
+            () -> createRoom()));
+
+        db.collection("rooms")
+            .orderBy("createdAt",Query.Direction.DESCENDING)
+            .addSnapshotListener((snapshot,error) -> {
+                if(error != null) {
+                    toast("تعذر تحميل الغرف");
+                    return;
+                }
+
+                if(snapshot == null) return;
+
+                content.removeViews(1,Math.max(0,content.getChildCount()-1));
+
+                if(snapshot.isEmpty()) {
+                    content.addView(text(
+                        "لا توجد غرف حالياً",15,gray));
+                }
+
+                for(DocumentSnapshot doc : snapshot.getDocuments()) {
+                    String id = doc.getId();
+                    String name = doc.getString("name");
+                    if(name == null) name = "غرفة";
+
+                    content.addView(button(
+                        "◉  "+name,
+                        () -> openRoom(id,name)));
+                }
+            });
+
+        content.addView(button("رجوع",() -> showHome()));
+    }
+
+    void createRoom() {
+        EditText input = field("اسم الغرفة",false);
+
+        new AlertDialog.Builder(this)
+            .setTitle("إنشاء غرفة جديدة")
+            .setView(input)
+            .setPositiveButton("إنشاء",(d,w) -> {
+                String name = input.getText().toString().trim();
+
+                if(name.isEmpty()) {
+                    toast("اكتب اسم الغرفة");
+                    return;
+                }
+
+                FirebaseUser user = auth.getCurrentUser();
+                if(user == null) return;
+
+                Map<String,Object> room = new HashMap<>();
+                room.put("name",name);
+                room.put("createdBy",user.getUid());
+                room.put("createdByName",username);
+                room.put("createdAt",FieldValue.serverTimestamp());
+
+                db.collection("rooms").add(room)
+                    .addOnSuccessListener(ref -> {
+                        toast("تم إنشاء الغرفة");
+                        openRoom(ref.getId(),name);
+                    })
+                    .addOnFailureListener(e ->
+                        toast("تعذر إنشاء الغرفة"));
+            })
+            .setNegativeButton("إلغاء",null)
+            .show();
+    }
+
+    void openRoom(String roomId,String roomName) {
+        currentRoomId = roomId;
+        base(roomName);
+
+        TextView messages = text("",15,white);
+        messages.setGravity(Gravity.RIGHT | Gravity.TOP);
+        content.addView(messages);
+
+        EditText input = field("اكتب رسالتك هنا...",false);
+        content.addView(input);
+
+        content.addView(button("إرسال الرسالة",() -> {
+            String value = input.getText().toString().trim();
+            FirebaseUser user = auth.getCurrentUser();
+
+            if(value.isEmpty() || user == null) return;
+
+            Map<String,Object> message = new HashMap<>();
+            message.put("text",value);
+            message.put("senderUid",user.getUid());
+            message.put("senderName",username);
+            message.put("createdAt",FieldValue.serverTimestamp());
+
+            db.collection("rooms")
+                .document(roomId)
+                .collection("messages")
+                .add(message)
+                .addOnSuccessListener(ref -> input.setText(""))
+                .addOnFailureListener(e ->
+                    toast("تعذر إرسال الرسالة"));
+        }));
+
+        content.addView(button("رجوع إلى الغرف",
+            () -> showRooms()));
+
+        if(messageListener != null) {
+            messageListener.remove();
+        }
+
+        messageListener = db.collection("rooms")
+            .document(roomId)
+            .collection("messages")
+            .orderBy("createdAt",Query.Direction.ASCENDING)
+            .addSnapshotListener((snapshot,error) -> {
+                if(error != null || snapshot == null) return;
+
+                StringBuilder all = new StringBuilder();
+
+                for(DocumentSnapshot doc : snapshot.getDocuments()) {
+                    String sender = doc.getString("senderName");
+                    String value = doc.getString("text");
+
+                    all.append(sender == null ? "مستخدم" : sender);
+                    all.append(":\n");
+                    all.append(value == null ? "" : value);
+                    all.append("\n\n");
+                }
+
+                messages.setText(all.toString());
+            });
+    }
+
+    void showFriends() {
+        base("الأصدقاء");
+
+        content.addView(text(
+            "سيتم تطوير البحث عن الأصدقاء والمحادثات الخاصة في المرحلة التالية",
+            16,gray));
+
+        content.addView(button("رجوع",() -> showHome()));
+    }
+
+    void showSettings() {
+        base("الملف الشخصي والإعدادات");
+
+        FirebaseUser user = auth.getCurrentUser();
+
+        if(user != null) {
+            content.addView(text("الاسم: "+username,17,white));
+            content.addView(text(
+                "البريد: "+user.getEmail(),14,gray));
+        }
+
+        content.addView(button("تسجيل الخروج",
+            () -> logout()));
+
+        content.addView(button("رجوع",() -> showHome()));
+    }
+
+    void logout() {
+        if(messageListener != null) {
+            messageListener.remove();
+            messageListener = null;
+        }
+
+        if(roomListener != null) {
+            roomListener.remove();
+            roomListener = null;
+        }
+
+        auth.signOut();
+        username = "مستخدم CHATALL";
+        showWelcome();
+    }
+
+    void toast(String value) {
+        Toast.makeText(this,value,Toast.LENGTH_LONG).show();
     }
 
     @Override
     public void onBackPressed() {
-        showApp("الأصدقاء");
+        if(auth.getCurrentUser() == null) {
+            showWelcome();
+        } else {
+            showHome();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if(messageListener != null) messageListener.remove();
+        if(roomListener != null) roomListener.remove();
+        super.onDestroy();
     }
 }
