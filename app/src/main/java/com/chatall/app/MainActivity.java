@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
@@ -13,132 +15,264 @@ import java.util.HashMap;
 
 public class MainActivity extends Activity {
 
-    LinearLayout main;
+    LinearLayout main, content, bottom;
     ArrayList<String> rooms = new ArrayList<>();
     ArrayList<String> friends = new ArrayList<>();
     HashMap<String, ArrayList<String>> messages = new HashMap<>();
 
     String username = "مستخدم CHATALL";
+    String currentTab = "الأصدقاء";
+
+    int black = Color.rgb(14, 14, 16);
+    int card = Color.rgb(31, 31, 34);
     int gold = Color.rgb(212, 175, 55);
+    int white = Color.WHITE;
+    int gray = Color.rgb(160, 160, 160);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getWindow().setStatusBarColor(Color.BLACK);
-        getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(black);
+        getWindow().setNavigationBarColor(black);
 
         rooms.add("الغرفة العامة");
         rooms.add("غرفة الأصدقاء");
 
-        showHome();
+        friends.add("SHBOT");
+        friends.add("القلب لا يرحم ❤️");
+        friends.add("MERCHANTS");
+        friends.add("BAWA");
+        friends.add("ALQOPTAN");
+
+        showApp("الأصدقاء");
     }
 
-    TextView makeText(String value, int size) {
+    int dp(float value) {
+        return (int)(value * getResources()
+            .getDisplayMetrics().density);
+    }
+
+    GradientDrawable shape(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    TextView text(String value, int size, int color) {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextSize(size);
-        t.setTextColor(gold);
+        t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(12, 15, 12, 15);
+        t.setPadding(dp(8), dp(8), dp(8), dp(8));
         return t;
     }
 
-    Button makeButton(String value) {
-        Button b = new Button(this);
-        b.setText(value);
-        b.setTextColor(Color.WHITE);
-        b.setAllCaps(false);
-        b.setBackgroundTintList(
-            android.content.res.ColorStateList.valueOf(
-                Color.rgb(75, 60, 25)
-            )
-        );
-        return b;
+    TextView title(String value, int size) {
+        TextView t = text(value, size, gold);
+        t.setTypeface(null, Typeface.BOLD);
+        return t;
     }
 
-    void setup(String title) {
-        main = new LinearLayout(this);
-        main.setOrientation(LinearLayout.VERTICAL);
-        main.setPadding(20, 20, 20, 20);
-        main.setBackgroundColor(Color.BLACK);
-
-        ScrollView page = new ScrollView(this);
-        page.addView(main);
-        setContentView(page);
-
-        main.addView(makeText(title, 27));
+    LinearLayout vertical() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
     }
 
-    void addButton(String title, Runnable action) {
-        Button b = makeButton(title);
+    LinearLayout horizontal() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
 
-        LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+    void showApp(String tab) {
+        currentTab = tab;
+
+        main = vertical();
+        main.setBackgroundColor(black);
+
+        LinearLayout header = horizontal();
+        header.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+        TextView menu = text("⋮", 27, gold);
+        header.addView(menu);
+
+        TextView logo = title("CHATALL", 25);
+        logo.setGravity(Gravity.CENTER);
+        header.addView(logo,
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView notification = text("♧", 27, gold);
+        header.addView(notification);
+
+        TextView profile = text("♙", 27, gold);
+        header.addView(profile);
+
+        main.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        content = vertical();
+        content.setPadding(dp(12), dp(5), dp(12), dp(12));
+
+        scroll.addView(content);
+
+        main.addView(scroll,
+            new LinearLayout.LayoutParams(0, 0, 1));
+
+        bottom = horizontal();
+        bottom.setBackgroundColor(Color.rgb(23, 23, 26));
+        bottom.setPadding(0, dp(8), 0, dp(8));
+
+        addNav("▣", "المتجر");
+        addNav("♙", "الأصدقاء");
+        addNav("▤", "الدردشات");
+        addNav("●", "الغرف");
+
+        main.addView(bottom);
+
+        setContentView(main);
+
+        if (tab.equals("الأصدقاء")) {
+            showFriends();
+        } else if (tab.equals("الغرف")) {
+            showRooms();
+        } else if (tab.equals("الدردشات")) {
+            showChats();
+        } else {
+            showStore();
+        }
+    }
+
+    void addNav(String icon, String name) {
+        LinearLayout item = vertical();
+        item.setGravity(Gravity.CENTER);
+
+        int color = currentTab.equals(name) ? gold : gray;
+
+        TextView symbol = text(icon, 25, color);
+        TextView label = text(name, 12, color);
+
+        item.addView(symbol);
+        item.addView(label);
+
+        bottom.addView(item,
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        item.setOnClickListener(v -> showApp(name));
+    }
+
+    void sectionTitle(String value) {
+        TextView t = title(value, 24);
+        t.setGravity(Gravity.RIGHT);
+        t.setPadding(0, dp(10), dp(8), dp(15));
+        content.addView(t);
+    }
+
+    void addCard(String avatar, String name,
+                 String description, Runnable action) {
+
+        LinearLayout row = horizontal();
+        row.setBackground(shape(card, 20));
+        row.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+        LinearLayout.LayoutParams params =
+            new LinearLayout.LayoutParams(-1, dp(88));
+
+        params.setMargins(0, 0, 0, dp(10));
+
+        TextView image = text(avatar, 22, black);
+        image.setTypeface(null, Typeface.BOLD);
+        image.setBackground(shape(gold, 100));
+
+        row.addView(image,
+            new LinearLayout.LayoutParams(dp(58), dp(58)));
+
+        LinearLayout info = vertical();
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        info.setPadding(dp(12), 0, dp(8), 0);
+
+        TextView n = text(name, 17, white);
+        n.setGravity(Gravity.RIGHT);
+        n.setTypeface(null, Typeface.BOLD);
+
+        TextView d = text(description, 13, gray);
+        d.setGravity(Gravity.RIGHT);
+
+        info.addView(n);
+        info.addView(d);
+
+        row.addView(info,
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView arrow = text("‹", 27, gold);
+        row.addView(arrow);
+
+        row.setOnClickListener(v -> action.run());
+
+        content.addView(row, params);
+    }
+
+    void showFriends() {
+        sectionTitle("الأصدقاء");
+
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("ابحث عن صديق...");
+        search.setHintTextColor(gray);
+        search.setTextColor(white);
+        search.setPadding(dp(15), dp(8), dp(15), dp(8));
+        search.setBackground(shape(card, 18));
+        content.addView(search);
+
+        Button add = makeButton("+ إضافة صديق");
+        content.addView(add);
+
+        add.setOnClickListener(v -> addFriend());
+
+        for (String friend : new ArrayList<>(friends)) {
+            addCard(
+                friend.substring(0, 1),
+                friend,
+                "اضغط لفتح المحادثة",
+                () -> openChat(friend)
             );
-
-        p.setMargins(0, 8, 0, 8);
-        main.addView(b, p);
-
-        b.setOnClickListener(v -> action.run());
+        }
     }
 
-    void showHome() {
-        setup("CHATALL");
+    void addFriend() {
+        EditText input = new EditText(this);
+        input.setHint("اسم الصديق");
+        input.setTextColor(white);
 
-        main.addView(makeText("مرحباً بك في CHATALL", 18));
-
-        addButton("دخول إلى التطبيق", () -> showLogin());
-        addButton("غرف الدردشة", () -> showRooms());
-        addButton("الأصدقاء", () -> showFriends());
-        addButton("الإعدادات", () -> showSettings());
-    }
-
-    void showLogin() {
-        setup("تسجيل الدخول");
-
-        EditText name = new EditText(this);
-        name.setSingleLine(true);
-        name.setHint("اكتب اسم المستخدم");
-        name.setTextColor(Color.WHITE);
-        name.setHintTextColor(Color.GRAY);
-        main.addView(name);
-
-        addButton("حفظ الاسم", () -> {
-            String value = name.getText().toString().trim();
-
-            if (!value.isEmpty()) {
-                username = value;
-                Toast.makeText(
-                    this,
-                    "تم حفظ الاسم",
-                    Toast.LENGTH_SHORT
-                ).show();
-                showHome();
-            } else {
-                Toast.makeText(
-                    this,
-                    "اكتب اسمك أولاً",
-                    Toast.LENGTH_SHORT
-                ).show();
-            }
-        });
-
-        addButton("رجوع", () -> showHome());
+        new AlertDialog.Builder(this)
+            .setTitle("إضافة صديق")
+            .setView(input)
+            .setPositiveButton("إضافة", (d, w) -> {
+                String name = input.getText().toString().trim();
+                if (!name.isEmpty()) {
+                    friends.add(name);
+                    showApp("الأصدقاء");
+                }
+            })
+            .setNegativeButton("إلغاء", null)
+            .show();
     }
 
     void showRooms() {
-        setup("غرف الدردشة");
+        sectionTitle("غرف الدردشة");
 
-        addButton("إنشاء غرفة جديدة", () -> createRoom());
+        Button create = makeButton("+ إنشاء غرفة جديدة");
+        content.addView(create);
+        create.setOnClickListener(v -> createRoom());
 
         for (String room : new ArrayList<>(rooms)) {
-            addButton(room + " - دخول", () -> openRoom(room));
+            addCard("◉", room, "اضغط للدخول إلى الغرفة",
+                () -> openRoom(room));
         }
-
-        addButton("رجوع للرئيسية", () -> showHome());
     }
 
     void createRoom() {
@@ -147,24 +281,15 @@ public class MainActivity extends Activity {
         input.setTextColor(Color.BLACK);
 
         new AlertDialog.Builder(this)
-            .setTitle("إنشاء غرفة جديدة")
+            .setTitle("إنشاء غرفة")
             .setView(input)
-            .setPositiveButton("إنشاء", (dialog, which) -> {
+            .setPositiveButton("إنشاء", (d, w) -> {
                 String name = input.getText().toString().trim();
 
-                if (!name.isEmpty()) {
-                    if (!rooms.contains(name)) {
-                        rooms.add(name);
-                        messages.put(name, new ArrayList<>());
-                    }
-
-                    showRooms();
-
-                    Toast.makeText(
-                        this,
-                        "تم إنشاء الغرفة",
-                        Toast.LENGTH_SHORT
-                    ).show();
+                if (!name.isEmpty() && !rooms.contains(name)) {
+                    rooms.add(name);
+                    messages.put(name, new ArrayList<>());
+                    showApp("الغرف");
                 }
             })
             .setNegativeButton("إلغاء", null)
@@ -172,93 +297,103 @@ public class MainActivity extends Activity {
     }
 
     void openRoom(String room) {
-        if (!messages.containsKey(room)) {
-            messages.put(room, new ArrayList<>());
+        openConversation(room);
+    }
+
+    void openChat(String friend) {
+        openConversation(friend);
+    }
+
+    void openConversation(String name) {
+        content.removeAllViews();
+        sectionTitle(name);
+
+        if (!messages.containsKey(name)) {
+            messages.put(name, new ArrayList<>());
         }
 
-        setup(room);
-
-        TextView conversation = makeText("", 17);
+        TextView conversation = text("", 16, white);
         conversation.setGravity(Gravity.RIGHT);
-        main.addView(conversation);
+        conversation.setPadding(dp(12), dp(15), dp(12), dp(15));
+        content.addView(conversation);
 
-        for (String message : messages.get(room)) {
+        for (String message : messages.get(name)) {
             conversation.append(message + "\n\n");
         }
 
         EditText input = new EditText(this);
-        input.setHint("اكتب رسالتك هنا...");
-        input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.GRAY);
-        main.addView(input);
+        input.setHint("اكتب رسالتك...");
+        input.setTextColor(white);
+        input.setHintTextColor(gray);
+        content.addView(input);
 
-        addButton("إرسال الرسالة", () -> {
+        Button send = makeButton("إرسال الرسالة");
+        content.addView(send);
+
+        send.setOnClickListener(v -> {
             String value = input.getText().toString().trim();
 
             if (!value.isEmpty()) {
-                String message = username + ": " + value;
-                messages.get(room).add(message);
-                openRoom(room);
-            } else {
-                Toast.makeText(
-                    this,
-                    "اكتب رسالة أولاً",
-                    Toast.LENGTH_SHORT
-                ).show();
+                messages.get(name).add(username + ": " + value);
+                openConversation(name);
             }
         });
 
-        addButton("العودة إلى الغرف", () -> showRooms());
+        Button back = makeButton("رجوع");
+        content.addView(back);
+
+        back.setOnClickListener(v -> {
+            showApp(rooms.contains(name) ? "الغرف" : "الأصدقاء");
+        });
     }
 
-    void showFriends() {
-        setup("الأصدقاء");
-
-        addButton("إضافة صديق", () -> {
-            EditText input = new EditText(this);
-            input.setHint("اسم الصديق");
-
-            new AlertDialog.Builder(this)
-                .setTitle("إضافة صديق")
-                .setView(input)
-                .setPositiveButton("إضافة", (dialog, which) -> {
-                    String name = input.getText().toString().trim();
-
-                    if (!name.isEmpty()) {
-                        friends.add(name);
-                        showFriends();
-                    }
-                })
-                .setNegativeButton("إلغاء", null)
-                .show();
-        });
+    void showChats() {
+        sectionTitle("الدردشات");
 
         if (friends.isEmpty()) {
-            main.addView(
-                makeText("لا يوجد أصدقاء حتى الآن", 17)
-            );
-        } else {
-            for (String friend : friends) {
-                main.addView(makeText(friend, 18));
-            }
+            content.addView(text(
+                "لا توجد محادثات حتى الآن", 17, gray));
         }
 
-        addButton("رجوع للرئيسية", () -> showHome());
+        for (String friend : friends) {
+            addCard("✉", friend, "افتح المحادثة",
+                () -> openChat(friend));
+        }
     }
 
-    void showSettings() {
-        setup("الإعدادات");
+    void showStore() {
+        sectionTitle("المتجر");
 
-        main.addView(
-            makeText("اسم المستخدم: " + username, 18)
-        );
+        addCard("★", "متجر CHATALL",
+            "مرحباً بك في متجر التطبيق",
+            () -> Toast.makeText(this,
+                "المتجر قيد التطوير",
+                Toast.LENGTH_SHORT).show());
 
-        addButton("تغيير اسم المستخدم", () -> showLogin());
-        addButton("رجوع للرئيسية", () -> showHome());
+        addCard("♛", "العضوية الذهبية",
+            "قريباً المزيد من المميزات",
+            () -> Toast.makeText(this,
+                "قريباً",
+                Toast.LENGTH_SHORT).show());
+    }
+
+    Button makeButton(String value) {
+        Button b = new Button(this);
+        b.setText(value);
+        b.setTextColor(gold);
+        b.setTextSize(15);
+        b.setAllCaps(false);
+        b.setBackgroundTintList(
+            android.content.res.ColorStateList.valueOf(card));
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(8), 0, dp(8));
+        b.setPadding(dp(8), dp(8), dp(8), dp(8));
+        return b;
     }
 
     @Override
     public void onBackPressed() {
-        showHome();
+        showApp("الأصدقاء");
     }
 }
