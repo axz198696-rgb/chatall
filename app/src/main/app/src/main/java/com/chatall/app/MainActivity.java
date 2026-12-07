@@ -138,8 +138,7 @@ public class MainActivity extends Activity {
         parent.addView(b, p);
 
         b.setOnClickListener(v -> action.run());
-    }
-
+    
     void showHome() {
         setup("CHATALL");
 
@@ -149,10 +148,8 @@ public class MainActivity extends Activity {
 
         if (user == null) {
             main.addView(makeText("سجّل حسابك للبدء", 16));
-
             addButton("إنشاء حساب جديد", () -> showRegister());
             addButton("تسجيل الدخول", () -> showLogin());
-
         } else {
             main.addView(makeText("مرحباً " + username, 18));
             main.addView(makeText("الحساب: " + user.getEmail(), 13));
@@ -167,29 +164,19 @@ public class MainActivity extends Activity {
     void showRegister() {
         setup("إنشاء حساب جديد");
 
-        EditText name = makeInput(
-            "الاسم",
-            InputType.TYPE_CLASS_TEXT
-        );
-
-        EditText email = makeInput(
-            "البريد الإلكتروني",
+        EditText name = makeInput("الاسم", InputType.TYPE_CLASS_TEXT);
+        EditText email = makeInput("البريد الإلكتروني",
             InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-        );
-
-        EditText password = makeInput(
-            "كلمة المرور - 6 أحرف على الأقل",
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password = makeInput("كلمة المرور - 6 أحرف على الأقل",
             InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_PASSWORD
-        );
+            InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
         main.addView(name);
         main.addView(email);
         main.addView(password);
 
         addButton("إنشاء الحساب", () -> {
-
             String n = name.getText().toString().trim();
             String e = email.getText().toString().trim();
             String p = password.getText().toString();
@@ -206,9 +193,7 @@ public class MainActivity extends Activity {
 
             auth.createUserWithEmailAndPassword(e, p)
                 .addOnCompleteListener(task -> {
-
                     if (task.isSuccessful()) {
-
                         FirebaseUser user = auth.getCurrentUser();
 
                         if (user == null) {
@@ -222,8 +207,7 @@ public class MainActivity extends Activity {
                         profile.put("uid", user.getUid());
                         profile.put("name", n);
                         profile.put("email", e);
-                        profile.put("createdAt",
-                            FieldValue.serverTimestamp());
+                        profile.put("createdAt", FieldValue.serverTimestamp());
 
                         db.collection("users")
                             .document(user.getUid())
@@ -233,13 +217,12 @@ public class MainActivity extends Activity {
                                 showHome();
                             })
                             .addOnFailureListener(error -> {
-                                toast("تعذر حفظ الملف الشخصي: "
-                                    + error.getMessage());
+                                toast("تعذر حفظ الملف الشخصي: " +
+                                    error.getMessage());
                             });
-
                     } else {
-                        toast("فشل إنشاء الحساب: "
-                            + task.getException().getMessage());
+                        toast("فشل إنشاء الحساب: " +
+                            task.getException().getMessage());
                     }
                 });
         });
@@ -251,23 +234,17 @@ public class MainActivity extends Activity {
     void showLogin() {
         setup("تسجيل الدخول");
 
-        EditText email = makeInput(
-            "البريد الإلكتروني",
+        EditText email = makeInput("البريد الإلكتروني",
             InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-        );
-
-        EditText password = makeInput(
-            "كلمة المرور",
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password = makeInput("كلمة المرور",
             InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_PASSWORD
-        );
+            InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
         main.addView(email);
         main.addView(password);
 
         addButton("دخول", () -> {
-
             String e = email.getText().toString().trim();
             String p = password.getText().toString();
 
@@ -278,13 +255,12 @@ public class MainActivity extends Activity {
 
             auth.signInWithEmailAndPassword(e, p)
                 .addOnCompleteListener(task -> {
-
                     if (task.isSuccessful()) {
                         toast("تم تسجيل الدخول");
                         loadProfile();
                     } else {
-                        toast("تعذر تسجيل الدخول: "
-                            + task.getException().getMessage());
+                        toast("تعذر تسجيل الدخول: " +
+                            task.getException().getMessage());
                     }
                 });
         });
@@ -305,19 +281,16 @@ public class MainActivity extends Activity {
             .document(user.getUid())
             .get()
             .addOnSuccessListener(document -> {
-
                 if (document.exists()) {
                     String savedName = document.getString("name");
-
                     if (savedName != null) {
                         username = savedName;
                     }
                 }
-
                 showHome();
             })
             .addOnFailureListener(error -> {
-                toast("تعذر تحميل بيانات الحساب");
+                toast("تعذر تحميل بيانات الحساب: " + error.getMessage());
                 showHome();
             });
     }
@@ -355,7 +328,6 @@ public class MainActivity extends Activity {
         roomListener = db.collection("rooms")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .addSnapshotListener((snapshot, error) -> {
-
                 if (error != null) {
                     toast("تعذر تحميل الغرف: " + error.getMessage());
                     return;
@@ -371,7 +343,6 @@ public class MainActivity extends Activity {
                 }
 
                 for (DocumentSnapshot document : snapshot.getDocuments()) {
-
                     String roomId = document.getId();
                     String roomName = document.getString("name");
 
@@ -398,7 +369,6 @@ public class MainActivity extends Activity {
             .setTitle("إنشاء غرفة عامة")
             .setView(input)
             .setPositiveButton("إنشاء", (dialog, which) -> {
-
                 String name = input.getText().toString().trim();
 
                 if (name.isEmpty()) {
@@ -419,27 +389,23 @@ public class MainActivity extends Activity {
                 }
 
                 Map<String, Object> room = new HashMap<>();
-
                 room.put("name", name);
                 room.put("createdBy", user.getUid());
-                room.put("createdAt",
-                    FieldValue.serverTimestamp());
+                room.put("createdAt", FieldValue.serverTimestamp());
 
                 db.collection("rooms")
                     .add(room)
                     .addOnSuccessListener(reference -> {
-                        toast("تم الحفظ. رقم الغرفة: "
-                            + reference.getId());
+                        toast("تم الحفظ. رقم الغرفة: " +
+                            reference.getId());
                     })
                     .addOnFailureListener(error -> {
-                        toast("فشل الحفظ: "
-                            + error.getMessage());
+                        toast("فشل الحفظ: " + error.getMessage());
                     });
             })
             .setNegativeButton("إلغاء", null)
             .show();
-    }
-
+    
     void openRoom(String roomId, String roomName) {
         if (!checkLogin()) return;
 
@@ -451,7 +417,6 @@ public class MainActivity extends Activity {
         TextView conversation = makeText("", 16);
         conversation.setGravity(Gravity.RIGHT);
         conversation.setTextColor(Color.WHITE);
-
         main.addView(conversation);
 
         EditText input = makeInput(
@@ -463,9 +428,7 @@ public class MainActivity extends Activity {
         main.addView(input);
 
         addButton("إرسال الرسالة", () -> {
-
             String value = input.getText().toString().trim();
-
             FirebaseUser user = auth.getCurrentUser();
 
             if (user == null) {
@@ -484,28 +447,21 @@ public class MainActivity extends Activity {
             }
 
             Map<String, Object> message = new HashMap<>();
-
             message.put("text", value);
             message.put("senderUid", user.getUid());
             message.put("senderName", username);
-            message.put("createdAt",
-                FieldValue.serverTimestamp());
+            message.put("createdAt", FieldValue.serverTimestamp());
 
             db.collection("rooms")
                 .document(roomId)
                 .collection("messages")
                 .add(message)
-                .addOnSuccessListener(reference -> {
-                    input.setText("");
-                })
-                .addOnFailureListener(error -> {
-                    toast("تعذر إرسال الرسالة: "
-                        + error.getMessage());
-                });
+                .addOnSuccessListener(reference -> input.setText(""))
+                .addOnFailureListener(error ->
+                    toast("تعذر إرسال الرسالة: " + error.getMessage()));
         });
 
         addButton("BOOST للغرفة", () -> showBoostInfo());
-
         addButton("العودة إلى الغرف", () -> showRooms());
 
         messagesListener = db.collection("rooms")
@@ -513,7 +469,6 @@ public class MainActivity extends Activity {
             .collection("messages")
             .orderBy("createdAt", Query.Direction.ASCENDING)
             .addSnapshotListener((snapshot, error) -> {
-
                 if (error != null) {
                     toast("تعذر تحميل الرسائل: " + error.getMessage());
                     return;
@@ -523,9 +478,7 @@ public class MainActivity extends Activity {
 
                 StringBuilder result = new StringBuilder();
 
-                for (DocumentSnapshot document :
-                    snapshot.getDocuments()) {
-
+                for (DocumentSnapshot document : snapshot.getDocuments()) {
                     String sender = document.getString("senderName");
                     String text = document.getString("text");
 
@@ -566,7 +519,6 @@ public class MainActivity extends Activity {
         setup("الأصدقاء");
 
         addButton("إضافة صديق", () -> {
-
             EditText input = makeInput(
                 "اسم الصديق",
                 InputType.TYPE_CLASS_TEXT
@@ -576,7 +528,6 @@ public class MainActivity extends Activity {
                 .setTitle("إضافة صديق")
                 .setView(input)
                 .setPositiveButton("إضافة", (dialog, which) -> {
-
                     String name = input.getText().toString().trim();
 
                     if (!name.isEmpty()) {
@@ -603,7 +554,6 @@ public class MainActivity extends Activity {
         if (!checkLogin()) return;
 
         setup("الإعدادات");
-
         main.addView(makeText("اسم المستخدم: " + username, 18));
 
         addButton("تسجيل الخروج", () -> logout());
@@ -611,11 +561,7 @@ public class MainActivity extends Activity {
     }
 
     void toast(String message) {
-        Toast.makeText(
-            this,
-            message,
-            Toast.LENGTH_LONG
-        ).show();
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     @Override
