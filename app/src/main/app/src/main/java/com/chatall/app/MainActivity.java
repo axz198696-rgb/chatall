@@ -281,47 +281,96 @@ public class MainActivity extends Activity {
                     showHome();
                 });
     }
-
-    private void showHome() {
-        if (auth.getCurrentUser() == null) {
-            showWelcome();
-            return;
-        }
-
-        base("الرئيسية");
-
-        content.addView(text(
-                "أهلاً بك يا " + username,
-                20, gold));
-
-        content.addView(text(
-                "مرحباً بك في مجتمع CHATALL",
-                15, gray));
-
-        content.addView(button("غرف الدردشة العامة",
-                () -> showRooms()));
-
-        content.addView(button("الأصدقاء",
-                () -> showFriends()));
-
-        content.addView(button("الملف الشخصي والإعدادات",
-                () -> showSettings()));
-
-        content.addView(button("تسجيل الخروج",
-                () -> logout()));
+private void showHome() {
+    if (auth.getCurrentUser() == null) {
+        showWelcome();
+        return;
     }
 
-    private void showRooms() {
-        base("غرف الدردشة");
+    base("CHATALL");
 
-        content.addView(button("+ إنشاء غرفة جديدة",
-                () -> createRoom()));
+    content.addView(text(
+            "CHATALL",
+            32, gold
+    ));
 
-        final LinearLayout roomList = vertical();
-        content.addView(roomList);
+    content.addView(text(
+            "أهلاً بك يا " + username,
+            21, gold
+    ));
 
-        content.addView(button("رجوع",
-                () -> showHome()));
+    content.addView(text(
+            "عالمك للدردشة والتواصل",
+            15, gray
+    ));
+
+    content.addView(text(
+            "استكشف التطبيق",
+            19, gold
+    ));
+
+    // الصف الأول
+    LinearLayout row1 = new LinearLayout(this);
+    row1.setOrientation(LinearLayout.HORIZONTAL);
+
+    row1.addView(
+            button("◉ غرف الدردشة",
+                    () -> showRooms()),
+            new LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1
+            )
+    );
+
+    row1.addView(
+            button("♙ الأصدقاء",
+                    () -> showFriends()),
+            new LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1
+            )
+    );
+
+    content.addView(row1);
+
+    // الصف الثاني
+    LinearLayout row2 = new LinearLayout(this);
+    row2.setOrientation(LinearLayout.HORIZONTAL);
+
+    row2.addView(
+            button("♧ الملف الشخصي",
+                    () -> showSettings()),
+            new LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1
+            )
+    );
+
+    row2.addView(
+            button("⚙ الإعدادات",
+                    () -> showSettings()),
+            new LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1
+            )
+    );
+
+    content.addView(row2);
+
+    content.addView(text(
+            "نتمنى لك وقتاً ممتعاً في CHATALL",
+            14, gray
+    ));
+
+    content.addView(button(
+            "تسجيل الخروج",
+            () -> logout()
+    ));
+}() -> showHome()));
 
         if (roomListener != null) {
             roomListener.remove();
