@@ -138,7 +138,8 @@ public class MainActivity extends Activity {
         parent.addView(b, p);
 
         b.setOnClickListener(v -> action.run());
-    
+    }
+
     void showHome() {
         setup("CHATALL");
 
@@ -396,16 +397,17 @@ public class MainActivity extends Activity {
                 db.collection("rooms")
                     .add(room)
                     .addOnSuccessListener(reference -> {
-                        toast("تم الحفظ. رقم الغرفة: " +
+                        toast("نجح الحفظ في Firestore. رقم الغرفة: " +
                             reference.getId());
                     })
                     .addOnFailureListener(error -> {
-                        toast("فشل الحفظ: " + error.getMessage());
+                        toast("فشل الحفظ في Firestore: " + error.getMessage());
                     });
             })
             .setNegativeButton("إلغاء", null)
             .show();
-    
+    }
+
     void openRoom(String roomId, String roomName) {
         if (!checkLogin()) return;
 
