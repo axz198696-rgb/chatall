@@ -9,6 +9,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -24,6 +25,7 @@ public class MainActivity extends Activity {
     private FirebaseFirestore db;
 
     private LinearLayout root, content;
+    private ScrollView pageScroll;
 
     private String username = "مستخدم CHATALL";
     private String currentRoomId = "";
@@ -33,6 +35,7 @@ public class MainActivity extends Activity {
     private final int gold = Color.rgb(212, 175, 55);
     private final int white = Color.WHITE;
     private final int gray = Color.LTGRAY;
+    private final int darkGold = Color.rgb(95, 75, 30);
 
     private ListenerRegistration roomListener;
     private ListenerRegistration messageListener;
@@ -63,13 +66,14 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), Color.rgb(75, 63, 34));
+        d.setStroke(dp(1), darkGold);
         return d;
     }
 
     private LinearLayout vertical() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
+        l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         return l;
     }
 
@@ -95,12 +99,11 @@ public class MainActivity extends Activity {
         e.setTextColor(white);
         e.setHintTextColor(gray);
         e.setSingleLine(true);
+        e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         e.setPadding(dp(15), dp(10), dp(15), dp(10));
         e.setBackground(shape(card, 15));
 
-        if (password) {
-            e.setInputType(129);
-        }
+        if (password) e.setInputType(129);
 
         LinearLayout.LayoutParams p =
                 new LinearLayout.LayoutParams(-1, -2);
@@ -119,81 +122,39 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setBackgroundTintList(
                 android.content.res.ColorStateList.valueOf(card));
+        b.setOnClickListener(v -> action.run());
 
         LinearLayout.LayoutParams p =
                 new LinearLayout.LayoutParams(-1, -2);
 
-        p.setMargins(0, dp(6), 0, dp(6));
+        p.setMargins(0, dp(5), 0, dp(5));
         b.setLayoutParams(p);
-        b.setOnClickListener(v -> action.run());
 
         return b;
     }
 
-    private LinearLayout homeCard(
-            String icon,
-            String title,
-            String subtitle,
-            Runnable action) {
-
+    private LinearLayout makeCard() {
         LinearLayout box = vertical();
-        box.setGravity(Gravity.CENTER);
-        box.setPadding(dp(8), dp(17), dp(8), dp(17));
-        box.setBackground(shape(card, 18));
-        box.setElevation(dp(3));
-
-        TextView symbol = text(icon, 30, gold);
-        symbol.setTypeface(null, Typeface.BOLD);
-
-        TextView name = text(title, 16, white);
-        name.setTypeface(null, Typeface.BOLD);
-
-        TextView info = text(subtitle, 12, gray);
-
-        box.addView(symbol);
-        box.addView(name);
-        box.addView(info);
-
-        box.setOnClickListener(v -> action.run());
-
+        box.setPadding(dp(12), dp(12), dp(12), dp(12));
+        box.setBackground(shape(card, 17));
+        box.setElevation(dp(2));
         return box;
     }
 
-    private void addHomeRow(
-            String icon1, String title1, String info1, Runnable action1,
-            String icon2, String title2, String info2, Runnable action2) {
+    // واجهة الصفحات مع شريط التنقل السفلي
+    private void base(String title, boolean showNavigation) {
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-
-        LinearLayout.LayoutParams p1 =
-                new LinearLayout.LayoutParams(0, -2, 1);
-
-        p1.setMargins(dp(4), dp(5), dp(4), dp(5));
-
-        row.addView(homeCard(icon1, title1, info1, action1), p1);
-
-        LinearLayout.LayoutParams p2 =
-                new LinearLayout.LayoutParams(0, -2, 1);
-
-        p2.setMargins(dp(4), dp(5), dp(4), dp(5));
-
-        row.addView(homeCard(icon2, title2, info2, action2), p2);
-
-        content.addView(row);
-    }
-
-    private void base(String title) {
         root = vertical();
         root.setBackgroundColor(black);
-        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setPadding(dp(14), dp(8), dp(14), 0);
 
         TextView logo = heading("CHATALL");
         root.addView(logo);
 
-        TextView line = text(title, 18, white);
-        root.addView(line);
+        TextView pageTitle = text(title, 18, white);
+        pageTitle.setTypeface(null, Typeface.BOLD);
+        root.addView(pageTitle);
 
         View divider = new View(this);
         divider.setBackgroundColor(gold);
@@ -204,25 +165,77 @@ public class MainActivity extends Activity {
         dividerParams.setMargins(0, dp(5), 0, dp(8));
         root.addView(divider, dividerParams);
 
-        ScrollView scroll = new ScrollView(this);
+        pageScroll = new ScrollView(this);
+        pageScroll.setFillViewport(true);
 
         content = vertical();
-        content.setPadding(0, dp(8), 0, dp(20));
+        content.setPadding(0, dp(5), 0, dp(12));
+        pageScroll.addView(content);
 
-        scroll.addView(content);
-
-        root.addView(scroll,
+        root.addView(pageScroll,
                 new LinearLayout.LayoutParams(-1, 0, 1));
+
+        if (showNavigation) {
+            addBottomNavigation();
+        }
 
         setContentView(root);
     }
 
+    // شريط التنقل السفلي
+    private void addBottomNavigation() {
+
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        nav.setGravity(Gravity.CENTER);
+        nav.setPadding(0, dp(5), 0, dp(5));
+        nav.setBackground(shape(Color.rgb(20, 20, 23), 15));
+
+        addNavItem(nav, "⌂", "الرئيسية", () -> showHome());
+        addNavItem(nav, "◉", "الغرف", () -> showRooms());
+        addNavItem(nav, "♙", "الأصدقاء", () -> showFriends());
+        addNavItem(nav, "★", "المتجر", () ->
+                showSimplePage("المتجر", "قسم المتجر قيد التجهيز"));
+        addNavItem(nav, "⚙", "حسابي", () -> showSettings());
+
+        LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(-1, dp(65));
+
+        p.setMargins(0, dp(5), 0, dp(7));
+        root.addView(nav, p);
+    }
+
+    private void addNavItem(
+            LinearLayout nav,
+            String icon,
+            String title,
+            Runnable action) {
+
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setClickable(true);
+        item.setBackgroundResource(
+                android.R.drawable.list_selector_background);
+
+        TextView symbol = text(icon, 23, gold);
+        TextView label = text(title, 10, white);
+
+        item.addView(symbol);
+        item.addView(label);
+        item.setOnClickListener(v -> action.run());
+
+        nav.addView(item,
+                new LinearLayout.LayoutParams(0, -1, 1));
+    }
+
     private void showWelcome() {
-        base("مرحباً بك في عالم الدردشة");
+        base("مرحباً بك في عالم الدردشة", false);
 
         content.addView(text(
                 "تواصل مع أصدقائك في CHATALL",
-                17, gray));
+                18, gray));
 
         content.addView(button("إنشاء حساب جديد",
                 () -> showRegister()));
@@ -232,7 +245,7 @@ public class MainActivity extends Activity {
     }
 
     private void showRegister() {
-        base("إنشاء حساب جديد");
+        base("إنشاء حساب جديد", false);
 
         EditText name = field("اسم المستخدم", false);
         EditText email = field("البريد الإلكتروني", false);
@@ -251,7 +264,7 @@ public class MainActivity extends Activity {
             String p = pass.getText().toString();
 
             if (n.isEmpty() || e.isEmpty() || p.length() < 6) {
-                toast("أدخل البيانات بشكل صحيح، وكلمة المرور 6 أحرف على الأقل");
+                toast("أدخل البيانات بشكل صحيح");
                 return;
             }
 
@@ -259,7 +272,6 @@ public class MainActivity extends Activity {
                     .addOnSuccessListener(result -> {
 
                         FirebaseUser user = auth.getCurrentUser();
-
                         if (user == null) return;
 
                         Map<String, Object> data = new HashMap<>();
@@ -278,10 +290,10 @@ public class MainActivity extends Activity {
                                 })
                                 .addOnFailureListener(err ->
                                         toast("تعذر حفظ بيانات الحساب"));
-
                     })
                     .addOnFailureListener(err ->
-                            toast("فشل إنشاء الحساب: " + err.getMessage()));
+                            toast("فشل إنشاء الحساب: " +
+                                    err.getMessage()));
         }));
 
         content.addView(button("رجوع",
@@ -289,7 +301,7 @@ public class MainActivity extends Activity {
     }
 
     private void showLogin() {
-        base("تسجيل الدخول");
+        base("تسجيل الدخول", false);
 
         EditText email = field("البريد الإلكتروني", false);
         email.setInputType(33);
@@ -312,8 +324,7 @@ public class MainActivity extends Activity {
             auth.signInWithEmailAndPassword(e, p)
                     .addOnSuccessListener(result -> loadProfile())
                     .addOnFailureListener(err ->
-                            toast("بيانات الدخول غير صحيحة أو حدث خطأ"));
-
+                            toast("بيانات الدخول غير صحيحة"));
         }));
 
         content.addView(button("رجوع",
@@ -354,7 +365,7 @@ public class MainActivity extends Activity {
             return;
         }
 
-        base("الرئيسية");
+        base("الرئيسية", true);
 
         content.addView(text(
                 "أهلاً بك يا " + username,
@@ -362,49 +373,69 @@ public class MainActivity extends Activity {
 
         content.addView(text(
                 "عالمك للدردشة والتواصل",
-                14, gray));
+                15, gray));
 
-        content.addView(text(
-                "استكشف CHATALL",
-                18, gold));
+        addHomeCard("◉", "غرف الدردشة",
+                "اكتشف الغرف العامة",
+                () -> showRooms());
 
-        addHomeRow(
-                "◉", "غرف الدردشة", "اكتشف الغرف العامة",
-                () -> showRooms(),
+        addHomeCard("♙", "الأصدقاء",
+                "تواصل مع أصدقائك",
+                () -> showFriends());
 
-                "♙", "الأصدقاء", "تواصل مع أصدقائك",
-                () -> showFriends()
-        );
+        addHomeCard("★", "المتجر",
+                "النقاط والمميزات",
+                () -> showSimplePage(
+                        "المتجر", "قسم المتجر قيد التجهيز"));
 
-        addHomeRow(
-                "✉", "الرسائل", "محادثاتك الخاصة",
-                () -> showFriends(),
-
-                "⚙", "الإعدادات", "إدارة حسابك",
-                () -> showSettings()
-        );
+        addHomeCard("⚙", "الإعدادات",
+                "إدارة حسابك",
+                () -> showSettings());
 
         content.addView(text(
                 "نتمنى لك وقتاً ممتعاً في CHATALL",
                 14, gray));
-
-        content.addView(button(
-                "تسجيل الخروج",
-                () -> logout()
-        ));
     }
 
+    private void addHomeCard(
+            String icon,
+            String title,
+            String subtitle,
+            Runnable action) {
+
+        LinearLayout box = makeCard();
+
+        TextView symbol = text(icon, 29, gold);
+        TextView name = text(title, 17, white);
+        name.setTypeface(null, Typeface.BOLD);
+        TextView info = text(subtitle, 12, gray);
+
+        box.addView(symbol);
+        box.addView(name);
+        box.addView(info);
+
+        box.setOnClickListener(v -> action.run());
+
+        LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(-1, -2);
+
+        p.setMargins(0, dp(6), 0, dp(6));
+        content.addView(box, p);
+    }
+
+    // صفحة الغرف
     private void showRooms() {
-        base("غرف الدردشة العامة");
+        base("غرف الدردشة العامة", true);
+
+        content.addView(text(
+                "اختر غرفة وابدأ المحادثة",
+                14, gray));
 
         content.addView(button("+ إنشاء غرفة جديدة",
                 () -> createRoom()));
 
         final LinearLayout roomList = vertical();
         content.addView(roomList);
-
-        content.addView(button("رجوع إلى الرئيسية",
-                () -> showHome()));
 
         if (roomListener != null) {
             roomListener.remove();
@@ -436,16 +467,44 @@ public class MainActivity extends Activity {
                         final String id = doc.getId();
 
                         String roomTitle = doc.getString("name");
+                        if (roomTitle == null) roomTitle = "غرفة";
 
-                        if (roomTitle == null) {
-                            roomTitle = "غرفة";
-                        }
+                        String creator =
+                                doc.getString("createdByName");
 
-                        final String selectedRoom = roomTitle;
+                        if (creator == null) creator = "غير معروف";
 
-                        roomList.addView(button(
-                                "◉  " + selectedRoom,
-                                () -> openRoom(id, selectedRoom)));
+                        String finalTitle = roomTitle;
+
+                        LinearLayout roomCard = makeCard();
+
+                        TextView roomName =
+                                text("◉  " + roomTitle, 18, gold);
+                        roomName.setTypeface(null, Typeface.BOLD);
+
+                        TextView roomInfo =
+                                text("صانع الغرفة: " + creator,
+                                        13, gray);
+
+                        TextView roomLimit =
+                                text("الحد الأقصى: 25 شخصاً",
+                                        12, gray);
+
+                        roomCard.addView(roomName);
+                        roomCard.addView(roomInfo);
+                        roomCard.addView(roomLimit);
+
+                        Button enter = button("دخول الغرفة",
+                                () -> openRoom(id, finalTitle));
+
+                        roomCard.addView(enter);
+
+                        LinearLayout.LayoutParams p =
+                                new LinearLayout.LayoutParams(
+                                        -1, -2);
+
+                        p.setMargins(0, dp(6), 0, dp(6));
+                        roomList.addView(roomCard, p);
                     }
                 });
     }
@@ -467,7 +526,6 @@ public class MainActivity extends Activity {
                     }
 
                     FirebaseUser user = auth.getCurrentUser();
-
                     if (user == null) return;
 
                     Map<String, Object> room = new HashMap<>();
@@ -476,6 +534,7 @@ public class MainActivity extends Activity {
                     room.put("createdByName", username);
                     room.put("createdAt",
                             FieldValue.serverTimestamp());
+                    room.put("capacity", 25);
 
                     db.collection("rooms")
                             .add(room)
@@ -490,7 +549,9 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // صفحة المحادثة داخل الغرفة
     private void openRoom(String roomId, String roomName) {
+
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
@@ -505,9 +566,18 @@ public class MainActivity extends Activity {
             messageListener = null;
         }
 
-        base(roomName);
+        base(roomName, false);
 
-        TextView messages = text("جارٍ تحميل الرسائل...", 15, white);
+        TextView roomHeader = text(
+                "مرحباً بك في " + roomName,
+                16, gold);
+
+        content.addView(roomHeader);
+
+        TextView messages = text(
+                "جارٍ تحميل الرسائل...",
+                15, white);
+
         messages.setGravity(Gravity.RIGHT | Gravity.TOP);
         messages.setPadding(dp(12), dp(12), dp(12), dp(12));
         messages.setBackground(shape(card, 15));
@@ -515,13 +585,38 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams messageParams =
                 new LinearLayout.LayoutParams(-1, -2);
 
+        messageParams.weight = 1;
         messageParams.setMargins(0, dp(5), 0, dp(10));
+
         content.addView(messages, messageParams);
 
         EditText input = field("اكتب رسالتك هنا...", false);
         content.addView(input);
 
-        content.addView(button("إرسال الرسالة", () -> {
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        Button emoji = new Button(this);
+        emoji.setText("😊");
+        emoji.setTextSize(18);
+        emoji.setAllCaps(false);
+        emoji.setTextColor(gold);
+        emoji.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(card));
+
+        emoji.setOnClickListener(v -> {
+            input.append(" 😊");
+        });
+
+        Button send = new Button(this);
+        send.setText("إرسال");
+        send.setTextColor(gold);
+        send.setAllCaps(false);
+        send.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(card));
+
+        send.setOnClickListener(v -> {
 
             String value = input.getText().toString().trim();
             FirebaseUser currentUser = auth.getCurrentUser();
@@ -542,12 +637,19 @@ public class MainActivity extends Activity {
                     .addOnSuccessListener(ref -> input.setText(""))
                     .addOnFailureListener(e ->
                             toast("تعذر إرسال الرسالة"));
-        }));
+        });
+
+        actions.addView(emoji,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        actions.addView(send,
+                new LinearLayout.LayoutParams(0, -2, 2));
+
+        content.addView(actions);
 
         content.addView(button("خروج من الغرفة",
                 () -> exitRoom()));
 
-        // نقرأ وقت آخر خروج لهذا العضو من هذه الغرفة فقط.
         db.collection("users")
                 .document(user.getUid())
                 .collection("roomState")
@@ -555,10 +657,10 @@ public class MainActivity extends Activity {
                 .get()
                 .addOnSuccessListener(state -> {
 
-                    // ربما غادر المستخدم قبل انتهاء التحميل.
                     if (!roomId.equals(currentRoomId)) return;
 
-                    Timestamp lastExit = state.getTimestamp("lastClearedAt");
+                    Timestamp lastExit =
+                            state.getTimestamp("lastClearedAt");
 
                     Query query = db.collection("rooms")
                             .document(roomId)
@@ -584,11 +686,12 @@ public class MainActivity extends Activity {
                                     return;
                                 }
 
-                                StringBuilder all = new StringBuilder();
+                                StringBuilder all =
+                                        new StringBuilder();
 
                                 if (snapshot.isEmpty()) {
                                     all.append(
-                                            "لا توجد رسائل جديدة في الغرفة");
+                                            "لا توجد رسائل جديدة");
                                 }
 
                                 for (DocumentSnapshot doc :
@@ -617,7 +720,7 @@ public class MainActivity extends Activity {
                 .addOnFailureListener(e -> {
                     if (roomId.equals(currentRoomId)) {
                         messages.setText(
-                                "تعذر تحميل إعدادات عرض الرسائل");
+                                "تعذر تحميل إعدادات الرسائل");
                     }
                 });
     }
@@ -649,46 +752,49 @@ public class MainActivity extends Activity {
                 .document(leavingRoomId)
                 .set(state)
                 .addOnSuccessListener(v -> {
-                    toast("خرجت من الغرفة وتم إخفاء رسائلك السابقة");
+                    toast("تم الخروج من الغرفة");
                     showRooms();
                 })
                 .addOnFailureListener(e -> {
-                    toast("تعذر حفظ وقت الخروج. تحقق من اتصال الإنترنت");
+                    toast("تعذر حفظ وقت الخروج");
                     showRooms();
                 });
     }
 
     private void showFriends() {
-        base("الأصدقاء");
+        base("الأصدقاء", true);
 
         content.addView(text(
-                "قسم الأصدقاء والمحادثات الخاصة قيد التطوير",
-                16, gray));
+                "قسم الأصدقاء والمحادثات الخاصة",
+                17, gold));
 
-        content.addView(button("رجوع",
-                () -> showHome()));
+        content.addView(text(
+                "سيتم تجهيز البحث عن الأصدقاء والمحادثات الخاصة في المرحلة القادمة",
+                14, gray));
     }
 
     private void showSettings() {
-        base("الملف الشخصي والإعدادات");
+        base("حسابي والإعدادات", true);
 
         FirebaseUser user = auth.getCurrentUser();
 
         if (user != null) {
             content.addView(text(
-                    "الاسم: " + username,
+                    "اسم المستخدم: " + username,
                     17, white));
 
             content.addView(text(
-                    "البريد: " + user.getEmail(),
+                    "البريد الإلكتروني: " + user.getEmail(),
                     14, gray));
         }
 
         content.addView(button("تسجيل الخروج",
                 () -> logout()));
+    }
 
-        content.addView(button("رجوع",
-                () -> showHome()));
+    private void showSimplePage(String title, String message) {
+        base(title, true);
+        content.addView(text(message, 16, gray));
     }
 
     private void logout() {
@@ -705,8 +811,8 @@ public class MainActivity extends Activity {
         }
 
         auth.signOut();
-
         username = "مستخدم CHATALL";
+
         showWelcome();
     }
 
@@ -728,6 +834,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+
         if (messageListener != null) {
             messageListener.remove();
         }
