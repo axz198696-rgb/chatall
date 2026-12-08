@@ -7,9 +7,9 @@ import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.*;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -19,6 +19,8 @@ import com.google.firebase.Timestamp;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.Arrays;
 
 public class MainActivity extends Activity {
 
@@ -30,6 +32,10 @@ public class MainActivity extends Activity {
 
     private String username = "مستخدم CHATALL";
     private String currentRoomId = "";
+
+    // عنوان داخلي لتشغيل Firebase للحسابات الجديدة
+    // لا يظهر للمستخدم ولا يحتاج إلى صندوق بريد
+    private static final String INTERNAL_DOMAIN = "@chatall.invalid";
 
     private final int black = Color.rgb(12, 12, 14);
     private final int card = Color.rgb(29, 29, 33);
@@ -104,7 +110,10 @@ public class MainActivity extends Activity {
         e.setPadding(dp(15), dp(10), dp(15), dp(10));
         e.setBackground(shape(card, 15));
 
-        if (password) e.setInputType(129);
+        if (password) {
+            e.setInputType(InputType.TYPE_CLASS_TEXT |
+                    InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        }
 
         LinearLayout.LayoutParams p =
                 new LinearLayout.LayoutParams(-1, -2);
@@ -142,7 +151,24 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    // واجهة الصفحات مع شريط التنقل السفلي
+    private boolean isValidUsername(String value) {
+        return value != null &&
+                value.matches("^[a-z0-9_]{4,20}$");
+    }
+
+    private boolean isInternalEmail(String email) {
+        return email != null &&
+                email.toLowerCase().endsWith(INTERNAL_DOMAIN);
+    }
+
+    private String loginEmail(String value) {
+        if (value.contains("@")) {
+            return value;
+        }
+        return value.toLowerCase() + INTERNAL_DOMAIN;
+    }
+
+    // واجهة الصفحات
     private void base(String title, boolean showNavigation) {
 
         root = vertical();
@@ -183,7 +209,6 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    // شريط التنقل السفلي
     private void addBottomNavigation() {
 
         LinearLayout nav = new LinearLayout(this);
@@ -245,84 +270,156 @@ public class MainActivity extends Activity {
                 () -> showLogin()));
     }
 
+    // إنشاء حساب بالمعرّف وكلمة المرور فقط
     private void showRegister() {
         base("إنشاء حساب جديد", false);
 
-        EditText name = field("اسم المستخدم", false);
-        EditText email = field("البريد الإلكتروني", false);
-        email.setInputType(33);
+        EditText idField =
+                field("معرّف CHATALL باللغة الإنجليزية", false);
 
-        EditText pass = field("كلمة المرور", true);
+        EditText pass =
+                field("كلمة المرور (6 أحرف على الأقل)", true);
 
-        content.addView(name);
-        content.addView(email);
+        EditText confirm =
+                field("تأكيد كلمة المرور", true);
+
+        content.addView(idField);
         content.addView(pass);
+        content.addView(confirm);
+
+        content.addView(text(
+                "المعرّف: من 4 إلى 20 خانة، أحرف إنجليزية صغيرة وأرقام و _",
+                12, gold));
 
         content.addView(button("إنشاء الحساب", () -> {
 
-            String n = name.getText().toString().trim();
-            String e = email.getText().toString().trim();
-            String p = pass.getText().toString();
+            String id = idField.getText()
+                    .toString().trim().toLowerCase();
 
-            if (n.isEmpty() || e.isEmpty() || p.length() < 6) {
-                toast("أدخل البيانات بشكل صحيح");
+            String p = pass.getText().toString();
+            String cp = confirm.getText().toString();
+
+            if (!isValidUsername(id)) {
+                toast("المعرّف يجب أن يكون من 4 إلى 20 خانة إنجليزية صغيرة أو أرقام أو _");
                 return;
             }
 
-            auth.createUserWithEmailAndPassword(e, p)
-                    .addOnSuccessListener(result -> {
+            if (p.length() < 6) {
+                toast("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+                return;
+            }
 
-                        FirebaseUser user = auth.getCurrentUser();
-                        if (user == null) return;
+            if (!p.equals(cp)) {
+                toast("كلمتا المرور غير متطابقتين");
+                return;
+            }
 
-                        Map<String, Object> data = new HashMap<>();
-                        data.put("uid", user.getUid());
-                        data.put("name", n);
-                        data.put("email", e);
-                        data.put("createdAt",
-                                FieldValue.serverTimestamp());
+            final String newId = id;
+            final String internalEmail = newId + INTERNAL_DOMAIN;
 
-                        db.collection("users")
-                                .document(user.getUid())
-                                .set(data)
-                                .addOnSuccessListener(v -> {
-                                    username = n;
-                                    showHome();
-                                })
-                                .addOnFailureListener(err ->
-                                        toast("تعذر حفظ بيانات الحساب"));
-                    })
-                    .addOnFailureListener(err ->
-                            toast("فشل إنشاء الحساب: " +
-                                    err.getMessage()));
+            DocumentReference usernameRef =
+                    db.collection("usernames").document(newId);
+
+            usernameRef.get().addOnSuccessListener(existing -> {
+
+                if (existing.exists()) {
+                    toast("هذا المعرّف مستخدم، اختر غيره");
+                    return;
+                }
+
+                auth.createUserWithEmailAndPassword(
+                        internalEmail, p)
+                        .addOnSuccessListener(result -> {
+
+                            FirebaseUser user = auth.getCurrentUser();
+
+                            if (user == null) {
+                                toast("تعذر إنشاء الحساب");
+                                return;
+                            }
+
+                            Map<String, Object> idData =
+                                    new HashMap<>();
+
+                            idData.put("uid", user.getUid());
+                            idData.put("createdAt",
+                                    FieldValue.serverTimestamp());
+
+                            Map<String, Object> profile =
+                                    new HashMap<>();
+
+                            profile.put("uid", user.getUid());
+                            profile.put("name", newId);
+                            profile.put("username", newId);
+                            profile.put("createdAt",
+                                    FieldValue.serverTimestamp());
+
+                            WriteBatch batch = db.batch();
+
+                            batch.set(usernameRef, idData);
+
+                            batch.set(
+                                    db.collection("users")
+                                            .document(user.getUid()),
+                                    profile);
+
+                            batch.commit()
+                                    .addOnSuccessListener(v -> {
+                                        username = newId;
+                                        toast("تم إنشاء حسابك بنجاح");
+                                        showHome();
+                                    })
+                                    .addOnFailureListener(err -> {
+                                        user.delete();
+                                        auth.signOut();
+                                        toast("تعذر حفظ الحساب أو أن المعرّف محجوز");
+                                    });
+                        })
+                        .addOnFailureListener(err ->
+                                toast("فشل إنشاء الحساب: " +
+                                        err.getMessage()));
+
+            }).addOnFailureListener(err ->
+                    toast("تعذر التحقق من المعرّف"));
         }));
 
         content.addView(button("رجوع",
                 () -> showWelcome()));
     }
 
+    // الدخول بالمعرّف أو بالبريد للحسابات القديمة
     private void showLogin() {
         base("تسجيل الدخول", false);
 
-        EditText email = field("البريد الإلكتروني", false);
-        email.setInputType(33);
+        EditText idField =
+                field("معرّف CHATALL أو البريد الإلكتروني القديم", false);
 
         EditText pass = field("كلمة المرور", true);
 
-        content.addView(email);
+        content.addView(idField);
         content.addView(pass);
 
         content.addView(button("دخول", () -> {
 
-            String e = email.getText().toString().trim();
+            String value = idField.getText()
+                    .toString().trim().toLowerCase();
+
             String p = pass.getText().toString();
 
-            if (e.isEmpty() || p.isEmpty()) {
-                toast("أدخل البريد وكلمة المرور");
+            if (value.isEmpty() || p.isEmpty()) {
+                toast("أدخل المعرّف وكلمة المرور");
                 return;
             }
 
-            auth.signInWithEmailAndPassword(e, p)
+            if (!value.contains("@") &&
+                    !isValidUsername(value)) {
+                toast("اكتب معرّفاً صحيحاً أو بريدك الإلكتروني");
+                return;
+            }
+
+            String emailToLogin = loginEmail(value);
+
+            auth.signInWithEmailAndPassword(emailToLogin, p)
                     .addOnSuccessListener(result -> loadProfile())
                     .addOnFailureListener(err ->
                             toast("بيانات الدخول غير صحيحة"));
@@ -346,16 +443,27 @@ public class MainActivity extends Activity {
                 .addOnSuccessListener(doc -> {
 
                     if (doc.exists() &&
+                            doc.getString("username") != null) {
+                        username = doc.getString("username");
+                    } else if (doc.exists() &&
                             doc.getString("name") != null) {
                         username = doc.getString("name");
-                    } else {
+                    } else if (user.getEmail() != null &&
+                            !isInternalEmail(user.getEmail())) {
                         username = user.getEmail();
+                    } else {
+                        username = "مستخدم CHATALL";
                     }
 
                     showHome();
                 })
                 .addOnFailureListener(e -> {
-                    username = user.getEmail();
+                    if (user.getEmail() != null &&
+                            !isInternalEmail(user.getEmail())) {
+                        username = user.getEmail();
+                    } else {
+                        username = "مستخدم CHATALL";
+                    }
                     showHome();
                 });
     }
@@ -424,7 +532,7 @@ public class MainActivity extends Activity {
         content.addView(box, p);
     }
 
-    // صفحة الغرف
+    // الغرف
     private void showRooms() {
         base("غرف الدردشة العامة", true);
 
@@ -536,16 +644,17 @@ public class MainActivity extends Activity {
                     room.put("createdAt",
                             FieldValue.serverTimestamp());
                     room.put("capacity", 25);
-                    
-room.put("creatorUid", user.getUid());
-room.put("creatorRole", "ROOM_CREATOR");
-room.put("ownerUid", user.getUid());
-room.put("ownerRole", "OWNER");
-room.put("isLocked", false);
-room.put("admins", new java.util.ArrayList<String>());
-room.put("members", java.util.Arrays.asList(user.getUid()));
-room.put("bannedUsers", new java.util.ArrayList<String>());
 
+                    room.put("creatorUid", user.getUid());
+                    room.put("creatorRole", "ROOM_CREATOR");
+                    room.put("ownerUid", user.getUid());
+                    room.put("ownerRole", "OWNER");
+                    room.put("isLocked", false);
+                    room.put("admins", new ArrayList<String>());
+                    room.put("members",
+                            Arrays.asList(user.getUid()));
+                    room.put("bannedUsers",
+                            new ArrayList<String>());
 
                     db.collection("rooms")
                             .add(room)
@@ -560,7 +669,7 @@ room.put("bannedUsers", new java.util.ArrayList<String>());
                 .show();
     }
 
-    // صفحة المحادثة داخل الغرفة
+    // المحادثة داخل الغرفة
     private void openRoom(String roomId, String roomName) {
 
         FirebaseUser user = auth.getCurrentUser();
@@ -616,9 +725,7 @@ room.put("bannedUsers", new java.util.ArrayList<String>());
         emoji.setBackgroundTintList(
                 android.content.res.ColorStateList.valueOf(card));
 
-        emoji.setOnClickListener(v -> {
-            input.append(" 😊");
-        });
+        emoji.setOnClickListener(v -> input.append(" 😊"));
 
         Button send = new Button(this);
         send.setText("إرسال");
@@ -784,6 +891,7 @@ room.put("bannedUsers", new java.util.ArrayList<String>());
                 14, gray));
     }
 
+    // الإعدادات وإضافة البريد اختيارياً
     private void showSettings() {
         base("حسابي والإعدادات", true);
 
@@ -791,16 +899,84 @@ room.put("bannedUsers", new java.util.ArrayList<String>());
 
         if (user != null) {
             content.addView(text(
-                    "اسم المستخدم: " + username,
+                    "معرّف CHATALL: " + username,
                     17, white));
 
-            content.addView(text(
-                    "البريد الإلكتروني: " + user.getEmail(),
-                    14, gray));
+            String currentEmail = user.getEmail();
+
+            if (isInternalEmail(currentEmail)) {
+                content.addView(text(
+                        "البريد الإلكتروني: لم تتم إضافته",
+                        14, gray));
+
+                content.addView(button(
+                        "إضافة بريد إلكتروني",
+                        () -> addEmail()));
+            } else {
+                content.addView(text(
+                        "البريد الإلكتروني: " + currentEmail,
+                        14, gray));
+            }
         }
 
         content.addView(button("تسجيل الخروج",
                 () -> logout()));
+    }
+
+    private void addEmail() {
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user == null) return;
+
+        EditText emailField =
+                field("أدخل بريدك الإلكتروني الحقيقي", false);
+
+        emailField.setInputType(
+                InputType.TYPE_CLASS_TEXT |
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+
+        new AlertDialog.Builder(this)
+                .setTitle("إضافة البريد الإلكتروني")
+                .setMessage("سيُربط البريد بحسابك، وقد يطلب Firebase تسجيل الدخول مجدداً.")
+                .setView(emailField)
+                .setPositiveButton("حفظ", (dialog, which) -> {
+
+                    String email = emailField.getText()
+                            .toString().trim();
+
+                    if (email.isEmpty() ||
+                            !android.util.Patterns.EMAIL_ADDRESS
+                                    .matcher(email).matches()) {
+                        toast("أدخل بريداً إلكترونياً صحيحاً");
+                        return;
+                    }
+
+                    user.updateEmail(email)
+                            .addOnSuccessListener(v -> {
+
+                                user.sendEmailVerification();
+
+                                Map<String, Object> update =
+                                        new HashMap<>();
+
+                                update.put("email", email);
+
+                                db.collection("users")
+                                        .document(user.getUid())
+                                        .update(update)
+                                        .addOnSuccessListener(done -> {
+                                            toast("تم ربط البريد. تحقق من رسالة التفعيل.");
+                                            showSettings();
+                                        })
+                                        .addOnFailureListener(err ->
+                                                toast("تم ربط البريد لكن تعذر تحديث الملف الشخصي"));
+                            })
+                            .addOnFailureListener(err ->
+                                    toast("تعذر ربط البريد: " +
+                                            err.getMessage()));
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
     }
 
     private void showSimplePage(String title, String message) {
