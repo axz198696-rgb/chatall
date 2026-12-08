@@ -536,6 +536,16 @@ public class MainActivity extends Activity {
                     room.put("createdAt",
                             FieldValue.serverTimestamp());
                     room.put("capacity", 25);
+                    
+room.put("creatorUid", user.getUid());
+room.put("creatorRole", "ROOM_CREATOR");
+room.put("ownerUid", user.getUid());
+room.put("ownerRole", "OWNER");
+room.put("isLocked", false);
+room.put("admins", new java.util.ArrayList<String>());
+room.put("members", java.util.Arrays.asList(user.getUid()));
+room.put("bannedUsers", new java.util.ArrayList<String>());
+
 
                     db.collection("rooms")
                             .add(room)
